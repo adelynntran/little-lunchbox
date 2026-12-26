@@ -151,3 +151,44 @@ export function buildWeek(dishes: Dish[], seed = 0): WeekPlan {
     dinner: WEEKDAYS.map((_, index) => savory[index * 2 + 1]),
   };
 }
+
+export const MEAL_TIMES: MealTime[] = ["breakfast", "lunch", "dinner"];
+
+export type MealSlot = { dayIndex: number; time: MealTime };
+
+/** Every meal that eats from the same cooked batch, in the order they are eaten. */
+export function getBatchSlots(plan: WeekPlan, slot: MealSlot): MealSlot[] {
+  const meal = plan[slot.time][slot.dayIndex];
+  const batchId = meal?.batchIds[meal.componentIds[0]];
+  if (!batchId) return [slot];
+
+  return WEEKDAYS.flatMap((_, dayIndex) => MEAL_TIMES.map((time) => ({ dayIndex, time })))
+    .filter(({ dayIndex, time }) => {
+      const other = plan[time][dayIndex];
+      return other?.componentIds.some((id) => other.batchIds[id] === batchId);
+    });
+}
+
+/** A meal is cooked the first time its batch is eaten; every later meal is leftovers. */
+export function isCookedFresh(plan: WeekPlan, slot: MealSlot) {
+  const [first] = getBatchSlots(plan, slot);
+  return first.dayIndex === slot.dayIndex && first.time === slot.time;
+}
+
+export function describeCooking(plan: WeekPlan, dayIndex: number) {
+  const hasMeal = (time: MealTime) => !!plan[time][dayIndex]?.componentIds.length;
+  if (!hasMeal("lunch") || !hasMeal("dinner")) return "";
+  const lunch = isCookedFresh(plan, { dayIndex, time: "lunch" });
+  const dinner = isCookedFresh(plan, { dayIndex, time: "dinner" });
+  if (lunch && dinner) return "Cook lunch and dinner.";
+  if (lunch) return "Cook lunch. Dinner is leftovers.";
+  if (dinner) return "Lunch is leftovers. Cook dinner.";
+  return "Nothing to cook. Lunch and dinner are leftovers.";
+}
+
+/** "Sun lunch and dinner", naming each day once. */
+export function describeSlots(slots: MealSlot[]) {
+  return slots
+    .map(({ dayIndex, time }, index) => slots[index - 1]?.dayIndex === dayIndex ? time : `${WEEKDAYS[dayIndex].short} ${time}`)
+    .join(" and ");
+}
