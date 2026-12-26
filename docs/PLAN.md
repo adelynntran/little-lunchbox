@@ -21,9 +21,10 @@
 - Recipe ideas as swipe cards: left adds to the kitchen, right puts back, a tap shows the ingredients.
 - A Today and a Calendar view of the week. The menu now knows which week it belongs to.
 - Dishes can be edited. Removing one can be undone and leaves the rest of the week alone.
-- Complete meals such as pho are planned, and the Leftovers screen names the right cooking day.
+- Complete meals such as pho are planned.
+- Leftovers shows what is in the fridge: only cooked food that is not eaten yet, oldest first, with portions left and an eat-by day 3 days after cooking. "Ate it", "Freeze it" and "Threw it out" take one portion each and can be undone. Planned meals count as eaten after 2 pm and 8 pm, unless the person says they did not eat or cook them. Extra portions are listed, and cooked food survives a new mix, a new week and a removed dish. Breakfasts are left out because the app plans them fresh each day.
 
-**Look:** the painted tablecloth, cat and fish are the design. Navy hand-drawn lines, one sheet of paper per screen, a photo or small drawing on every dish.
+**Look:** the painted tablecloth, cat and fish are the design. Navy hand-drawn lines, one sheet of paper per screen, a photo or small drawing on every dish. Colour behind a dish is brushed paint. Adelynn will draw their own pictures later.
 
 **Decided, to build after sign-in: sharing a recipe by code.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend enters it under "Add from a code" in My kitchen, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
 
@@ -44,7 +45,7 @@
 | Old design | On a phone the menu had to be scrolled sideways, and the Add a dish form ran off the screen. Both are fixed on the branch. | Looked at every screen |
 | Small print | The three other screens still have text under 12 px and small buttons. | Measured |
 
-The app builds and all 17 tests pass. The type check has 3 old errors about Cloudflare settings.
+The app builds and all 24 tests pass. The type check has 3 old errors about Cloudflare settings.
 
 ## The order
 
