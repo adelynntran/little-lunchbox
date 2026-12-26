@@ -1,10 +1,16 @@
 import { useState } from "react";
+import { useDialog } from "./use-dialog";
 import {
   describeCooking, describeSlots, getBatchSlots, getCalendarWeek, isCookedFresh, MEAL_TIMES, TYPE_LABELS, WEEKDAYS,
-  type Dish, type DishType, type MealTime, type WeekPlan,
+  type Dish, type DishType, type MealTime, type MealSlot, type WeekPlan,
 } from "./plan";
 
+export type WeekView = "today" | "calendar";
+
 type WeekScreenProps = {
+  view: WeekView;
+  onChangeView: (view: WeekView) => void;
+  onBrowseIdeas: () => void;
   calendarDate: Date;
   plan: WeekPlan;
   dishMap: Map<string, Dish>;
@@ -17,9 +23,11 @@ type WeekScreenProps = {
 };
 
 export function WeekScreen({
-  calendarDate, plan, dishMap, opening, savedMessage, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
+  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, opening, savedMessage, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
 }: WeekScreenProps) {
   const [openDay, setOpenDay] = useState<number | null>(null);
+  const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
+  const mealDialog = useDialog<HTMLElement>(!!openMeal, () => setOpenMeal(null));
   const week = getCalendarWeek(calendarDate);
   const todayIndex = week.days.findIndex((day) => day.key === week.todayKey);
   const hasPlan = MEAL_TIMES.some((time) => plan[time].some((meal) => meal.componentIds.some((id) => dishMap.has(id))));
@@ -27,51 +35,82 @@ export function WeekScreen({
   const mealDishes = (time: MealTime, dayIndex: number) =>
     (plan[time][dayIndex]?.componentIds ?? []).flatMap((id) => dishMap.get(id) ?? []);
 
-  function renderMeals(dayIndex: number, Heading: "h3" | "h4") {
+  function renderMeal(slot: MealSlot, Heading: "h2" | "h3" | "h4") {
+    const { dayIndex, time } = slot;
+    const dishes = mealDishes(time, dayIndex);
+    const name = `${WEEKDAYS[dayIndex].long} ${time}`;
+    const title = Heading === "h2" ? name : time;
+
+    if (!dishes.length) {
+      const type = time === "breakfast" ? "breakfast" : "main";
+      return (
+        <section className="meal" key={time} aria-label={name}>
+          <div className="meal-head"><Heading>{title}</Heading></div>
+          <button className="meal-missing" onClick={() => { setOpenMeal(null); onAddDish(type); }}>
+            Nothing planned. Add a {TYPE_LABELS[type]}
+          </button>
+        </section>
+      );
+    }
+
+    const fresh = isCookedFresh(plan, slot);
+    const batch = getBatchSlots(plan, slot);
+    const later = describeSlots(batch.slice(1));
     return (
-      <div className="day-meals">
-        {MEAL_TIMES.map((time) => {
-          const dishes = mealDishes(time, dayIndex);
-          const slot = { dayIndex, time };
-          const fresh = isCookedFresh(plan, slot);
-          const batch = getBatchSlots(plan, slot);
-          const name = `${WEEKDAYS[dayIndex].long} ${time}`;
-          const later = describeSlots(batch.slice(1));
+      <section className={`meal ${fresh ? "" : "is-leftovers"}`} key={time} aria-label={name}>
+        <div className="meal-head">
+          <Heading>{title}</Heading>
+          <p>
+            <strong>{fresh ? (time === "breakfast" ? "Make" : "Cook") : "Leftovers"}</strong>
+            {!fresh && ` from ${describeSlots([batch[0]])}`}
+            {fresh && later && `, enough for ${later}`}
+          </p>
+          <button className="swap" onClick={() => { setOpenMeal(null); onSwapMeal(time, dayIndex); }} aria-label={`Swap ${name}`}>Swap</button>
+        </div>
+        <div className={`lunchbox holds-${dishes.length}`}>
+          {dishes.map((dish) => (
+            <button className={`compartment type-${dish.type}`} key={dish.id} onClick={() => { setOpenMeal(null); onOpenDish(dish); }}>
+              <span className="sr-only">{TYPE_LABELS[dish.type]}: </span>{dish.name}
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
-          if (!dishes.length) {
-            const type = time === "breakfast" ? "breakfast" : "main";
-            return (
-              <section className="meal" key={time} aria-label={name}>
-                <div className="meal-head"><Heading>{time}</Heading></div>
-                <button className="meal-missing" onClick={() => onAddDish(type)}>
-                  Nothing planned. Add a {TYPE_LABELS[type]}
-                </button>
-              </section>
-            );
-          }
+  const renderMeals = (dayIndex: number, Heading: "h3" | "h4") => (
+    <div className="day-meals">{MEAL_TIMES.map((time) => renderMeal({ dayIndex, time }, Heading))}</div>
+  );
 
-          return (
-            <section className={`meal ${fresh ? "" : "is-leftovers"}`} key={time} aria-label={name}>
-              <div className="meal-head">
-                <Heading>{time}</Heading>
-                <p>
-                  <strong>{fresh ? (time === "breakfast" ? "Make" : "Cook") : "Leftovers"}</strong>
-                  {!fresh && ` from ${describeSlots([batch[0]])}`}
-                  {fresh && later && `, enough for ${later}`}
-                </p>
-                <button className="swap" onClick={() => onSwapMeal(time, dayIndex)} aria-label={`Swap ${name}`}>Swap</button>
-              </div>
-              <div className={`lunchbox holds-${dishes.length}`}>
-                {dishes.map((dish) => (
-                  <button className={`compartment type-${dish.type}`} key={dish.id} onClick={() => onOpenDish(dish)}>
-                    <span className="sr-only">{TYPE_LABELS[dish.type]}: </span>{dish.name}
+  function renderCalendar() {
+    return (
+      <section className="calendar" aria-label="Weekly calendar">
+        <div className="calendar-times" aria-hidden="true">{MEAL_TIMES.map((time) => <span key={time}>{time}</span>)}</div>
+        <ol>
+          {week.days.map((day, dayIndex) => (
+            <li key={day.key} className={dayIndex === todayIndex ? "is-today" : ""}>
+              <h2>{day.short} <b>{day.date}</b>{dayIndex === todayIndex && <span className="sr-only"> (today)</span>}</h2>
+              {MEAL_TIMES.map((time) => {
+                const [lead] = mealDishes(time, dayIndex);
+                const fresh = isCookedFresh(plan, { dayIndex, time });
+                const state = fresh ? (time === "breakfast" ? "make" : "cook") : "leftovers";
+                return (
+                  <button
+                    key={time}
+                    className={`calendar-meal ${lead ? `type-${lead.type}` : "is-missing"} ${lead && !fresh ? "is-leftovers" : ""}`}
+                    aria-label={`${day.long} ${time}: ${lead ? `${lead.name}, ${state}` : "nothing planned"}`}
+                    onClick={() => setOpenMeal({ dayIndex, time })}
+                  >
+                    <span>{lead ? lead.name : "Add"}</span>
+                    {lead && time !== "breakfast" && <small>{state}</small>}
                   </button>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+                );
+              })}
+            </li>
+          ))}
+        </ol>
+        <button className="week-action quiet" onClick={onNewWeek}>Mix a new week</button>
+      </section>
     );
   }
 
@@ -114,6 +153,12 @@ export function WeekScreen({
         <h1>What are we eating?</h1>
         {/* The server may be in another time zone, so the key redraws the date in the visitor's own. */}
         <p key={String(opening)} suppressHydrationWarning>{week.label}</p>
+        {hasPlan && (
+          <div className="view-switch" role="group" aria-label="Show">
+            <button aria-pressed={view === "today"} onClick={() => onChangeView("today")}>Today</button>
+            <button aria-pressed={view === "calendar"} onClick={() => onChangeView("calendar")}>Calendar</button>
+          </div>
+        )}
       </header>
 
       {!hasPlan && opening && <p className="week-opening" role="status">Opening your kitchen…</p>}
@@ -131,20 +176,22 @@ export function WeekScreen({
                 <h2>{dishMap.size === 1 ? "One dish is" : `${dishMap.size} dishes are`} in your kitchen.</h2>
                 <p>Mix them into a week now, or add more first for more variety.</p>
                 <button className="week-action" onClick={onNewWeek}>Mix my week</button>
-                <button className="week-action quiet" onClick={() => onAddDish("main")}>Add another dish</button>
+                <button className="week-action quiet" onClick={onBrowseIdeas}>Browse recipe ideas</button>
               </>
             ) : (
               <>
                 <h2>Your lunchbox is empty.</h2>
-                <p>Add a main dish you already cook. Lunches, dinners, leftovers and the grocery list are worked out from there.</p>
-                <button className="week-action" onClick={() => onAddDish("main")}>Add my first dish</button>
+                <p>Pick a few dishes you like, or add your own. Lunches, dinners, leftovers and the grocery list are worked out from there.</p>
+                <button className="week-action" onClick={onBrowseIdeas}>Browse recipe ideas</button>
+                <button className="week-action quiet" onClick={() => onAddDish("main")}>Add my own dish</button>
               </>
             )}
           </div>
         </section>
       )}
 
-      {hasPlan && (
+      {hasPlan && view === "calendar" && renderCalendar()}
+      {hasPlan && view === "today" && (
         <div className="week-layout">
           <section className="today-panel" aria-labelledby="today-title">
             <h2 id="today-title">Today, {WEEKDAYS[todayIndex].long}</h2>
@@ -155,6 +202,15 @@ export function WeekScreen({
             {!!comingDays.length && <><h2>Coming up</h2><ul>{comingDays.map(renderDayRow)}</ul></>}
             {!!earlierDays.length && <><h2>Earlier this week</h2><ul>{earlierDays.map(renderDayRow)}</ul></>}
             <button className="week-action quiet" onClick={onNewWeek}>Mix a new week</button>
+          </section>
+        </div>
+      )}
+      {openMeal && (
+        <div className="modal-backdrop">
+          <button type="button" className="modal-backdrop-dismiss" aria-label="Close meal" onClick={() => setOpenMeal(null)} />
+          <section ref={mealDialog} className="meal-dialog" role="dialog" aria-modal="true" aria-label={`${WEEKDAYS[openMeal.dayIndex].long} ${openMeal.time}`}>
+            {renderMeal(openMeal, "h2")}
+            <button className="week-action quiet" onClick={() => setOpenMeal(null)}>Close</button>
           </section>
         </div>
       )}

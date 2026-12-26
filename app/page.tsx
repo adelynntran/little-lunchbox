@@ -1,12 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { IdeasScreen } from "./ideas-screen";
 import {
-  buildWeek, compatible, getCalendarWeek, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
-  type Dish, type DishType, type Ingredient, type KitchenState, type Meal, type MealTime, type SyncStatus, type View, type WeekPlan,
+  buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
+  type Dish, type DishType, type Ingredient, type KitchenState, type MealTime, type View,
 } from "./plan";
 import { useDialog } from "./use-dialog";
-import { WeekScreen } from "./week-screen";
+import { useKitchen } from "./use-kitchen";
+import { WeekScreen, type WeekView } from "./week-screen";
 
 const LEGACY_STARTER_DISH_IDS = new Set([
   "viet-pork", "ginger-salmon", "miso-chicken", "tomato-eggs", "lemon-chicken",
@@ -16,8 +18,8 @@ const LEGACY_STARTER_DISH_IDS = new Set([
 
 function removeLegacyStarterData(state: KitchenState) {
   const dishes = state.dishes.filter((dish) => !LEGACY_STARTER_DISH_IDS.has(dish.id));
-  const planUsesStarterData = Object.values(state.plan).some((meals) =>
-    meals.some((meal) => meal.componentIds.some((id) => LEGACY_STARTER_DISH_IDS.has(id))),
+  const planUsesStarterData = MEAL_TIMES.some((time) =>
+    state.plan[time].some((meal) => meal.componentIds.some((id) => LEGACY_STARTER_DISH_IDS.has(id))),
   );
   if (dishes.length === state.dishes.length && !planUsesStarterData) return state;
 
@@ -31,41 +33,38 @@ function removeLegacyStarterData(state: KitchenState) {
   };
 }
 
-function prettyAmount(amount: number) {
-  if (Number.isInteger(amount)) return String(amount);
-  if (amount === 0.25) return "¼";
-  if (amount === 0.5) return "½";
-  if (amount === 0.75) return "¾";
-  return amount.toFixed(1).replace(/\.0$/, "");
-}
-
 const blankIngredient = (): Ingredient => ({ name: "", amount: 1, unit: "", aisle: "Produce" });
 
 const makeId = (prefix: string) => `${prefix}-${globalThis.crypto.randomUUID()}`;
 
-type Undo = Pick<KitchenState, "plan" | "seed" | "checkedItems">;
+const blankDish = () => ({
+  name: "", type: "main" as DishType, families: "", servings: 2, recipe: "", link: "", ingredients: [blankIngredient()],
+});
 
 export default function Home() {
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [view, setView] = useState<View>("week");
-  const [dishes, setDishes] = useState<Dish[]>([]);
-  const [seed, setSeed] = useState(0);
-  const [plan, setPlan] = useState<WeekPlan>(() => buildWeek([]));
+  const [weekView, setWeekView] = useState<WeekView>("today");
+  const { kitchen, update, opened, status, conflict, resolveConflict, retry } = useKitchen(removeLegacyStarterData);
+  const { dishes, pantryItems, checkedItems, seed } = kitchen;
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | DishType>("all");
   const [selectedDish, setSelectedDish] = useState<Dish | null>(null);
   const [showAddDish, setShowAddDish] = useState(false);
-  const [checkedItems, setCheckedItems] = useState<string[]>([]);
-  const [pantryItems, setPantryItems] = useState<string[]>([]);
   const [showPantry, setShowPantry] = useState(false);
   const [toast, setToast] = useState("");
-  const [undo, setUndo] = useState<Undo | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>("loading");
-  const [newDish, setNewDish] = useState({
-    name: "", type: "main" as DishType, families: "", servings: 2,
-    recipe: "", link: "", ingredients: [blankIngredient()],
-  });
+  const [undo, setUndo] = useState<{ run: () => void } | null>(null);
+  const [newDish, setNewDish] = useState(blankDish);
+  const [editing, setEditing] = useState<Dish | null>(null);
+
+  const thisWeek = getWeekOf(calendarDate);
+  const plan = useMemo(
+    () => kitchen.plan.weekOf && kitchen.plan.weekOf !== thisWeek ? buildWeek([], 0, thisWeek) : kitchen.plan,
+    [kitchen.plan, thisWeek],
+  );
+
+  const set = <Part extends keyof KitchenState>(part: Part, change: (value: KitchenState[Part]) => KitchenState[Part]) =>
+    update((current) => ({ ...current, [part]: change(current[part]) }));
 
   useEffect(() => {
     let midnightTimer = 0;
@@ -92,147 +91,16 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function hydrateKitchen() {
-      let cachedDishes: Dish[] = [];
-      let cachedPlan = buildWeek([]);
-      let cachedPantry: string[] = [];
-      let cachedChecked: string[] = [];
-      let cachedSeed = 0;
-
-      try {
-        if (process.env.NODE_ENV === "development" && window.location.search === "?sample") {
-          (await import("./sample-kitchen")).fillEmptyKitchen();
-        }
-        const savedDishes = localStorage.getItem("little-lunchbox-dishes");
-        const savedPlan = localStorage.getItem("little-lunchbox-plan");
-        const savedPantry = localStorage.getItem("little-lunchbox-pantry");
-        const savedChecked = localStorage.getItem("little-lunchbox-checked");
-        const savedSeed = localStorage.getItem("little-lunchbox-seed");
-        if (savedDishes) cachedDishes = JSON.parse(savedDishes);
-        if (savedPlan) cachedPlan = JSON.parse(savedPlan);
-        if (savedPantry) cachedPantry = JSON.parse(savedPantry);
-        if (savedChecked) cachedChecked = JSON.parse(savedChecked);
-        if (savedSeed) cachedSeed = Number(savedSeed) || 0;
-        const cleanedCache = removeLegacyStarterData({
-          dishes: cachedDishes,
-          plan: cachedPlan,
-          pantryItems: cachedPantry,
-          checkedItems: cachedChecked,
-          seed: cachedSeed,
-        });
-        cachedDishes = cleanedCache.dishes;
-        cachedPlan = cleanedCache.plan;
-        cachedPantry = cleanedCache.pantryItems;
-        cachedChecked = cleanedCache.checkedItems;
-        cachedSeed = cleanedCache.seed;
-        setDishes(cleanedCache.dishes);
-        setPlan(cleanedCache.plan);
-        setPantryItems(cleanedCache.pantryItems);
-        setCheckedItems(cleanedCache.checkedItems);
-        setSeed(cleanedCache.seed);
-      } catch {
-        // An empty kitchen remains available if the offline cache is malformed.
-      }
-
-      try {
-        const response = await fetch("/api/state", { cache: "no-store", credentials: "same-origin" });
-        if (!active) return;
-        if (response.status === 401) {
-          setSyncStatus("local");
-          return;
-        }
-        if (!response.ok) throw new Error("Cloud sync is unavailable");
-
-        const payload = await response.json() as {
-          state: null | {
-            dishes: Dish[];
-            plan: WeekPlan;
-            pantryItems: string[];
-            checkedItems: string[];
-            seed: number;
-          };
-        };
-
-        if (payload.state) {
-          const cleanedState = removeLegacyStarterData(payload.state);
-          setDishes(cleanedState.dishes);
-          setPlan(cleanedState.plan);
-          setPantryItems(cleanedState.pantryItems);
-          setCheckedItems(cleanedState.checkedItems);
-          setSeed(cleanedState.seed);
-        } else {
-          const migrationResponse = await fetch("/api/state", {
-            method: "PUT",
-            credentials: "same-origin",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              dishes: cachedDishes,
-              plan: cachedPlan,
-              pantryItems: cachedPantry,
-              checkedItems: cachedChecked,
-              seed: cachedSeed,
-            }),
-          });
-          if (!migrationResponse.ok) throw new Error("Could not create the cloud copy");
-        }
-        if (active) setSyncStatus("synced");
-      } catch {
-        if (active) setSyncStatus("offline");
-      } finally {
-        if (active) setLoaded(true);
-      }
-    }
-
-    void hydrateKitchen();
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!loaded) return;
-
-    localStorage.setItem("little-lunchbox-dishes", JSON.stringify(dishes));
-    localStorage.setItem("little-lunchbox-plan", JSON.stringify(plan));
-    localStorage.setItem("little-lunchbox-pantry", JSON.stringify(pantryItems));
-    localStorage.setItem("little-lunchbox-checked", JSON.stringify(checkedItems));
-    localStorage.setItem("little-lunchbox-seed", String(seed));
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        setSyncStatus((current) => current === "local" ? current : "saving");
-        const response = await fetch("/api/state", {
-          method: "PUT",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ dishes, plan, pantryItems, checkedItems, seed }),
-          signal: controller.signal,
-        });
-        if (response.status === 401) setSyncStatus("local");
-        else if (response.ok) setSyncStatus("synced");
-        else setSyncStatus("offline");
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) setSyncStatus("offline");
-      }
-    }, 700);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [dishes, plan, pantryItems, checkedItems, seed, loaded]);
-
-  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => { setToast(""); setUndo(null); }, undo ? 8000 : 2600);
     return () => window.clearTimeout(timer);
   }, [toast, undo]);
 
   const closeDish = () => setSelectedDish(null);
-  const closeAddDish = () => setShowAddDish(false);
+  const closeAddDish = () => { setShowAddDish(false); setEditing(null); setNewDish(blankDish()); };
   const dishDialog = useDialog<HTMLElement>(!!selectedDish, closeDish);
   const addDishDialog = useDialog<HTMLFormElement>(showAddDish, closeAddDish);
+  const conflictDialog = useDialog<HTMLElement>(!!conflict, () => undefined);
 
   const dishMap = useMemo(() => new Map(dishes.map((dish) => [dish.id, dish])), [dishes]);
 
@@ -249,7 +117,7 @@ export default function Home() {
     const cookedBatches = new Set<string>();
     const totals = new Map<string, Ingredient>();
 
-    (Object.keys(plan) as MealTime[]).forEach((time) => {
+    MEAL_TIMES.forEach((time) => {
       plan[time].forEach((meal) => {
         meal.componentIds.forEach((dishId) => {
           const batchId = meal.batchIds[dishId] || `${meal.id}-${dishId}`;
@@ -268,25 +136,25 @@ export default function Home() {
     return [...totals.entries()].map(([key, ingredient]) => ({ key, ...ingredient }));
   }, [plan, dishMap]);
 
-  const groceryGroups = useMemo(() => {
-    return groceryItems
-      .filter((item) => !pantryItems.includes(item.key))
-      .reduce<Record<string, typeof groceryItems>>((groups, item) => {
-        (groups[item.aisle] ||= []).push(item);
-        return groups;
-      }, {});
-  }, [groceryItems, pantryItems]);
+  const toBuy = useMemo(() => groceryItems.filter((item) => !pantryItems.includes(item.key)), [groceryItems, pantryItems]);
+  const boughtCount = toBuy.filter((item) => checkedItems.includes(item.key)).length;
+  const hiddenItems = groceryItems.filter((item) => pantryItems.includes(item.key));
+  const groceryGroups = useMemo(() => toBuy.reduce<Record<string, typeof toBuy>>((groups, item) => {
+    (groups[item.aisle] ||= []).push(item);
+    return groups;
+  }, {}), [toBuy]);
 
   const leftoverBatches = useMemo(() => {
     const batches = new Map<string, { dish: Dish; uses: { day: string; time: MealTime }[] }>();
-    (Object.keys(plan) as MealTime[]).forEach((time) => {
-      plan[time].forEach((meal, dayIndex) => {
-        meal.componentIds.forEach((dishId) => {
+    WEEKDAYS.forEach((weekday, dayIndex) => {
+      MEAL_TIMES.forEach((time) => {
+        const meal = plan[time][dayIndex];
+        meal?.componentIds.forEach((dishId) => {
           const batchId = meal.batchIds[dishId];
           const dish = dishMap.get(dishId);
           if (!batchId || !dish) return;
           const entry = batches.get(batchId) || { dish, uses: [] };
-          entry.uses.push({ day: WEEKDAYS[dayIndex].short, time });
+          entry.uses.push({ day: weekday.short, time });
           batches.set(batchId, entry);
         });
       });
@@ -294,74 +162,73 @@ export default function Home() {
     return [...batches.values()].filter((batch) => batch.uses.length > 1);
   }, [plan, dishMap]);
 
-  function notify(message: string, undoTo: Undo | null = null) {
+  function notify(message: string, undoWith?: () => void) {
     setToast(message);
-    setUndo(undoTo);
+    setUndo(undoWith ? { run: undoWith } : null);
+  }
+
+  /** Puts back the menu as it is now, whatever happens to the dishes in the meantime. */
+  function menuUndo() {
+    const before = { plan: kitchen.plan, seed, checkedItems };
+    return () => update((current) => ({ ...current, ...before }));
   }
 
   function regenerateWeek() {
-    if (!dishes.length) {
-      setView("kitchen");
-      notify("Add your first dish, then I can plan the week!");
+    if (!dishes.some((dish) => isLead(dish) || dish.type === "breakfast")) {
+      notify("Add a main dish, a complete meal or a breakfast first.");
       return;
     }
-    const nextSeed = seed + 1;
-    setSeed(nextSeed);
-    setPlan(buildWeek(dishes, nextSeed));
-    setCheckedItems([]);
-    notify("New week mixed.", { plan, seed, checkedItems });
+    const undoMenu = menuUndo();
+    update((current) => ({
+      ...current, seed: current.seed + 1, checkedItems: [], plan: buildWeek(current.dishes, current.seed + 1, thisWeek),
+    }));
+    notify("New week mixed.", undoMenu);
   }
 
   function regenerateMeal(time: MealTime, dayIndex: number) {
-    if (time === "breakfast") {
-      const breakfasts = dishes.filter((dish) => dish.type === "breakfast");
-      const current = plan.breakfast[dayIndex]?.componentIds[0];
-      const index = breakfasts.findIndex((dish) => dish.id === current);
-      const next = breakfasts[(index + 1 + breakfasts.length) % breakfasts.length];
-      if (!next) return;
-      if (next.id === current) return notify("That is your only breakfast. Add another to swap.");
-      const batch = makeId(`remix-${next.id}`);
-      setPlan((currentPlan) => ({
-        ...currentPlan,
-        breakfast: currentPlan.breakfast.map((meal, indexOfMeal) => indexOfMeal === dayIndex ? {
-          id: batch, componentIds: [next.id], batchIds: { [next.id]: batch }, leftover: false,
-        } : meal),
-      }));
-    } else {
-      const mains = dishes.filter((dish) => dish.type === "main");
-      const currentMain = dishMap.get(plan[time][dayIndex]?.componentIds.find((id) => dishMap.get(id)?.type === "main") || "");
-      const currentIndex = mains.findIndex((dish) => dish.id === currentMain?.id);
-      const main = mains[(currentIndex + 1 + mains.length) % mains.length];
-      if (!main) return;
-      if (main.id === currentMain?.id) return notify("That is your only main dish. Add another to swap.");
-      const base = dishes.find((dish) => dish.type === "base" && compatible(main, dish));
-      const side = dishes.find((dish) => dish.type === "side" && compatible(main, dish));
-      const components = [main, base, side].filter(Boolean) as Dish[];
-      const stamp = makeId("remix");
-      const newMeal: Meal = {
-        id: stamp,
-        componentIds: components.map((dish) => dish.id),
-        batchIds: Object.fromEntries(components.map((dish) => [dish.id, `${stamp}-${dish.id}`])),
-        leftover: false,
-      };
-      setPlan((currentPlan) => ({
-        ...currentPlan,
-        [time]: currentPlan[time].map((meal, index) => index === dayIndex ? newMeal : meal),
-      }));
+    const choices = dishes.filter(time === "breakfast" ? (dish) => dish.type === "breakfast" : isLead);
+    const currentIndex = choices.findIndex((dish) => plan[time][dayIndex]?.componentIds.includes(dish.id));
+    const next = choices[(currentIndex + 1) % choices.length];
+    if (!next) return;
+    if (choices.length === 1 && currentIndex === 0) {
+      notify(`${next.name} is your only choice here. Add another dish to swap.`);
+      return;
     }
-    notify(`${WEEKDAYS[dayIndex].long} ${time} swapped.`, { plan, seed, checkedItems });
+    const components = time === "breakfast" ? [next] : composeMeal(next, dishes);
+    const id = makeId("swap");
+    const meal = {
+      id,
+      componentIds: components.map((dish) => dish.id),
+      batchIds: Object.fromEntries(components.map((dish) => [dish.id, `${id}-${dish.id}`])),
+      leftover: false,
+    };
+    const undoMenu = menuUndo();
+    set("plan", () => ({ ...plan, [time]: plan[time].map((old, index) => index === dayIndex ? meal : old) }));
+    notify(`${WEEKDAYS[dayIndex].long} ${time} swapped.`, undoMenu);
   }
 
-  function undoPlanChange() {
-    if (!undo) return;
-    setPlan(undo.plan);
-    setSeed(undo.seed);
-    setCheckedItems(undo.checkedItems);
+  function undoLast() {
+    undo?.run();
     notify("Put back.");
   }
 
-  function openAddDish(type: DishType) {
-    setNewDish((current) => ({ ...current, type }));
+  function addDish(dish: Dish) {
+    set("dishes", (current) => [...current.filter(({ id }) => id !== dish.id), dish]);
+    notify(`${dish.name} is in your kitchen.`, () => set("dishes", (current) => current.filter(({ id }) => id !== dish.id)));
+  }
+
+  function openAddDish(type: DishType = "main") {
+    setNewDish({ ...blankDish(), type });
+    setShowAddDish(true);
+  }
+
+  function openEditDish(dish: Dish) {
+    setNewDish({
+      name: dish.name, type: dish.type, families: dish.families.join(", "), servings: dish.servings,
+      recipe: dish.recipe ?? "", link: dish.link ?? "", ingredients: dish.ingredients,
+    });
+    setEditing(dish);
+    setSelectedDish(null);
     setShowAddDish(true);
   }
 
@@ -370,7 +237,8 @@ export default function Home() {
     const validIngredients = newDish.ingredients.filter((ingredient) => ingredient.name.trim());
     if (!newDish.name.trim() || !validIngredients.length) return;
     const dish: Dish = {
-      id: makeId(newDish.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")),
+      ...(editing && { image: editing.image, source: editing.source }),
+      id: editing?.id ?? makeId(newDish.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")),
       name: newDish.name.trim(),
       type: newDish.type,
       families: newDish.families.split(",").map((family) => family.trim()).filter(Boolean),
@@ -380,18 +248,18 @@ export default function Home() {
       link: newDish.link.trim() || undefined,
       symbol: TYPE_SYMBOLS[newDish.type],
     };
-    setDishes((current) => [...current, dish]);
-    setNewDish({ name: "", type: "main", families: "", servings: 2, recipe: "", link: "", ingredients: [blankIngredient()] });
-    setShowAddDish(false);
-    notify(`${dish.name} joined your kitchen`);
+    if (editing) {
+      set("dishes", (current) => current.map((old) => old.id === dish.id ? dish : old));
+      notify(`${dish.name} saved.`);
+    } else addDish(dish);
+    closeAddDish();
   }
 
-  function removeDish(id: string) {
-    const nextDishes = dishes.filter((dish) => dish.id !== id);
-    setDishes(nextDishes);
-    setPlan(buildWeek(nextDishes, seed + 1));
+  function removeDish(dish: Dish) {
+    const before = dishes;
+    set("dishes", (current) => current.filter(({ id }) => id !== dish.id));
     setSelectedDish(null);
-    notify("Dish removed from your kitchen");
+    notify(`${dish.name} removed.`, () => set("dishes", () => before));
   }
 
   function updateIngredient(index: number, key: keyof Ingredient, value: string | number) {
@@ -413,7 +281,9 @@ export default function Home() {
     synced: "Saved across devices",
     local: "Saved on this device",
     offline: "Offline, saved on this device",
-  }[syncStatus];
+    signin: "Reload the page to sign in again",
+  }[status];
+  const activeTab = view === "ideas" ? "kitchen" : view;
   const calendarWeek = getCalendarWeek(calendarDate);
 
   return (
@@ -425,15 +295,15 @@ export default function Home() {
         </button>
         <nav className="main-nav" aria-label="Main navigation">
           {navItems.map((item) => (
-            <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} aria-current={view === item.id ? "page" : undefined} onClick={() => setView(item.id)}>
+            <button key={item.id} className={`nav-item ${activeTab === item.id ? "active" : ""}`} aria-current={activeTab === item.id ? "page" : undefined} onClick={() => setView(item.id)}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={item.icon} /></svg>
               <span>{item.label}</span>
-              {item.id === "grocery" && groceryItems.length > pantryItems.length && <small>{groceryItems.length - pantryItems.length}</small>}
+              {item.id === "grocery" && !!toBuy.length && <small>{toBuy.length}</small>}
             </button>
           ))}
         </nav>
         <div className="sidebar-note">
-          <div className={`sync-status status-${syncStatus}`}>
+          <div className={`sync-status status-${status}`}>
             <i />
             {savedMessage}
           </div>
@@ -448,13 +318,20 @@ export default function Home() {
             calendarDate={calendarDate}
             plan={plan}
             dishMap={dishMap}
-            opening={!loaded}
+            opening={!opened}
+            view={weekView}
+            onChangeView={setWeekView}
+            onBrowseIdeas={() => setView("ideas")}
             savedMessage={savedMessage}
             onOpenDish={setSelectedDish}
             onSwapMeal={regenerateMeal}
             onNewWeek={regenerateWeek}
             onAddDish={openAddDish}
           />
+        )}
+
+        {view === "ideas" && (
+          <IdeasScreen dishes={dishes} pantryItems={pantryItems} onAdd={addDish} onProblem={notify} onDone={() => setView("kitchen")} />
         )}
 
         {view === "kitchen" && (
@@ -465,7 +342,10 @@ export default function Home() {
                 <h1>My kitchen</h1>
                 <p className="subtitle">Every dish you teach me makes next week easier.</p>
               </div>
-              <button className="primary-button" onClick={() => setShowAddDish(true)}><span>＋</span> add a dish</button>
+              <div className="kitchen-actions">
+                <button className="primary-button" onClick={() => openAddDish()}><span>＋</span> add a dish</button>
+                <button className="primary-button is-quiet" onClick={() => setView("ideas")}>browse recipe ideas</button>
+              </div>
             </header>
             <section className="kitchen-paper">
               <div className="kitchen-controls">
@@ -486,7 +366,7 @@ export default function Home() {
                   </button>
                 ))}
                 {!dishes.length ? (
-                  <div className="empty-kitchen"><p>Your kitchen is empty—make your first reusable dish card.</p><button onClick={() => setShowAddDish(true)}>＋ add a dish</button></div>
+                  <div className="empty-kitchen"><p>Your kitchen is empty—add a dish you cook, or pick one from the recipe ideas.</p><button onClick={() => openAddDish()}>＋ add a dish</button></div>
                 ) : !filteredDishes.length && (
                   <div className="empty-kitchen"><p>No cards match that search.</p><button onClick={() => { setQuery(""); setTypeFilter("all"); }}>clear filters</button></div>
                 )}
@@ -504,24 +384,23 @@ export default function Home() {
                 <p className="subtitle">Combined, sorted, and ready for the shops.</p>
               </div>
               <div className="grocery-progress">
-                <span>{checkedItems.length} of {groceryItems.length - pantryItems.length}</span>
-                <div><i style={{ width: `${Math.min(100, (checkedItems.length / Math.max(groceryItems.length - pantryItems.length, 1)) * 100)}%` }} /></div>
+                <span>{boughtCount} of {toBuy.length}</span>
+                <div><i style={{ width: `${Math.min(100, (boughtCount / Math.max(toBuy.length, 1)) * 100)}%` }} /></div>
               </div>
             </header>
             <div className="grocery-layout">
               <section className="grocery-paper">
                 <div className="paper-holes" aria-hidden="true">••••••••••••</div>
                 <div className="grocery-summary">
-                  <p><strong>{groceryItems.length - pantryItems.length}</strong> things to pick up</p>
-                  <button onClick={() => setShowPantry(!showPantry)}>{pantryItems.length} pantry {pantryItems.length === 1 ? "item" : "items"} hidden {showPantry ? "↑" : "↓"}</button>
+                  <p><strong>{toBuy.length}</strong> things to pick up</p>
+                  <button onClick={() => setShowPantry(!showPantry)}>{hiddenItems.length} pantry {hiddenItems.length === 1 ? "item" : "items"} hidden {showPantry ? "↑" : "↓"}</button>
                 </div>
                 {showPantry && (
                   <div className="pantry-tray">
                     <p>Already in your pantry</p>
-                    {pantryItems.length ? pantryItems.map((key) => {
-                      const item = groceryItems.find((grocery) => grocery.key === key);
-                      return item ? <button key={key} onClick={() => setPantryItems((items) => items.filter((itemKey) => itemKey !== key))}>{item.name} <span>put back ＋</span></button> : null;
-                    }) : <span>Nothing marked yet.</span>}
+                    {hiddenItems.length ? hiddenItems.map((item) => (
+                      <button key={item.key} onClick={() => set("pantryItems", (items) => items.filter((key) => key !== item.key))}>{item.name} <span>put back ＋</span></button>
+                    )) : <span>Nothing marked yet.</span>}
                   </div>
                 )}
                 <div className="grocery-columns">
@@ -532,10 +411,10 @@ export default function Home() {
                         const done = checkedItems.includes(item.key);
                         return (
                           <div className={`grocery-item ${done ? "done" : ""}`} key={item.key}>
-                            <button className="check-button" onClick={() => setCheckedItems((current) => done ? current.filter((key) => key !== item.key) : [...current, item.key])} aria-label={`${done ? "Uncheck" : "Check"} ${item.name}`}>{done ? "✓" : ""}</button>
+                            <button className="check-button" onClick={() => set("checkedItems", (current) => done ? current.filter((key) => key !== item.key) : [...current, item.key])} aria-label={`${done ? "Uncheck" : "Check"} ${item.name}`}>{done ? "✓" : ""}</button>
                             <span className="grocery-name">{item.name}</span>
-                            <span className="grocery-amount">{prettyAmount(item.amount)} {item.unit}</span>
-                            <button className="pantry-button" onClick={() => setPantryItems((current) => [...current, item.key])} title="I already have this" aria-label={`Mark ${item.name} as already in pantry`}>⌂</button>
+                            <span className="grocery-amount">{formatAmount(item)}</span>
+                            <button className="pantry-button" onClick={() => set("pantryItems", (current) => [...current, item.key])} title="I already have this" aria-label={`Mark ${item.name} as already in pantry`}>⌂</button>
                           </div>
                         );
                       })}
@@ -598,26 +477,31 @@ export default function Home() {
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close dish details" onClick={() => setSelectedDish(null)} />
           <section ref={dishDialog} className={`dish-detail type-${selectedDish.type}`} role="dialog" aria-modal="true" aria-label={selectedDish.name}>
             <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close">×</button>
-            <span className="detail-symbol">{selectedDish.symbol}</span>
+            {selectedDish.image
+              // eslint-disable-next-line @next/next/no-img-element -- the photo already comes in the size we need
+              ? <img className="detail-photo" src={`${selectedDish.image}/medium`} alt="" />
+              : <span className="detail-symbol">{selectedDish.symbol}</span>}
             <p className="eyebrow">{TYPE_LABELS[selectedDish.type]}</p>
             <h2>{selectedDish.name}</h2>
             <div className="detail-meta"><span>makes {selectedDish.servings} meals</span><span>{selectedDish.families.join(" · ")}</span></div>
             <h3>Ingredients</h3>
-            <ul>{selectedDish.ingredients.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.name}</span><b>{prettyAmount(item.amount)} {item.unit}</b></li>)}</ul>
+            <ul>{selectedDish.ingredients.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.name}</span><b>{formatAmount(item)}</b></li>)}</ul>
             {selectedDish.recipe && <><h3>Little recipe note</h3><p className="recipe-note">{selectedDish.recipe}</p></>}
-            {selectedDish.link && <a className="recipe-link" href={selectedDish.link} target="_blank" rel="noreferrer">open recipe link ↗</a>}
-            <button className="delete-dish" onClick={() => removeDish(selectedDish.id)}>remove this card</button>
+            {selectedDish.link && <a className="recipe-link" href={selectedDish.link} target="_blank" rel="noreferrer">{selectedDish.source ? `cooking steps on ${selectedDish.source}` : "open recipe link"} ↗</a>}
+            {selectedDish.source && <p className="detail-credit">Recipe and photo: {selectedDish.source}. It does not say how many meals it makes, so {selectedDish.servings} is a guess you can edit.</p>}
+            <button className="delete-dish" onClick={() => openEditDish(selectedDish)}>edit</button>
+            <button className="delete-dish" onClick={() => removeDish(selectedDish)}>remove this card</button>
           </section>
         </div>
       )}
 
       {showAddDish && (
         <div className="modal-backdrop">
-          <button type="button" className="modal-backdrop-dismiss" aria-label="Close add dish form" onClick={() => setShowAddDish(false)} />
-          <form ref={addDishDialog} role="dialog" aria-modal="true" aria-label="Add a dish" className="add-dish-modal" onSubmit={submitDish}>
-            <button type="button" className="modal-close" onClick={() => setShowAddDish(false)} aria-label="Close">×</button>
-            <p className="eyebrow">A NEW RECIPE CARD</p>
-            <h2>Add a dish</h2>
+          <button type="button" className="modal-backdrop-dismiss" aria-label="Close add dish form" onClick={closeAddDish} />
+          <form ref={addDishDialog} role="dialog" aria-modal="true" aria-label={editing ? "Edit dish" : "Add a dish"} className="add-dish-modal" onSubmit={submitDish}>
+            <button type="button" className="modal-close" onClick={closeAddDish} aria-label="Close">×</button>
+            <p className="eyebrow">{editing ? "YOUR RECIPE CARD" : "A NEW RECIPE CARD"}</p>
+            <h2>{editing ? "Edit dish" : "Add a dish"}</h2>
             <div className="form-grid two">
               <label><span>Dish name</span><input required value={newDish.name} onChange={(event) => setNewDish({ ...newDish, name: event.target.value })} placeholder="e.g. lemongrass pork" /></label>
               <label><span>Type</span><select value={newDish.type} onChange={(event) => setNewDish({ ...newDish, type: event.target.value as DishType })}>{(Object.keys(TYPE_LABELS) as DishType[]).map((type) => <option value={type} key={type}>{TYPE_LABELS[type]}</option>)}</select></label>
@@ -629,7 +513,7 @@ export default function Home() {
               {newDish.ingredients.map((ingredient, index) => (
                 <div className="ingredient-row" key={index}>
                   <input aria-label="Ingredient name" required value={ingredient.name} onChange={(event) => updateIngredient(index, "name", event.target.value)} placeholder="ingredient" />
-                  <input aria-label="Amount" type="number" min="0" step="0.25" required value={ingredient.amount} onChange={(event) => updateIngredient(index, "amount", event.target.value)} />
+                  <input aria-label="Amount" type="number" min="0" step="any" required value={ingredient.amount} onChange={(event) => updateIngredient(index, "amount", event.target.value)} />
                   <input aria-label="Unit" value={ingredient.unit} onChange={(event) => updateIngredient(index, "unit", event.target.value)} placeholder="unit" />
                   <select aria-label="Aisle" value={ingredient.aisle} onChange={(event) => updateIngredient(index, "aisle", event.target.value)}>
                     {["Produce", "Meat & seafood", "Dairy & eggs", "Pantry", "Bakery", "Frozen", "Other"].map((aisle) => <option key={aisle}>{aisle}</option>)}
@@ -642,13 +526,32 @@ export default function Home() {
               <label><span>Recipe note <i>optional</i></span><textarea value={newDish.recipe} onChange={(event) => setNewDish({ ...newDish, recipe: event.target.value })} placeholder="A few steps or reminders..." /></label>
               <label><span>Recipe link <i>optional</i></span><input type="url" value={newDish.link} onChange={(event) => setNewDish({ ...newDish, link: event.target.value })} placeholder="https://..." /></label>
             </div>
-            <button className="primary-button form-submit" type="submit">pin it in my kitchen ✦</button>
+            <button className="primary-button form-submit" type="submit">{editing ? "save changes" : "pin it in my kitchen ✦"}</button>
           </form>
         </div>
       )}
 
+      {conflict && (
+        <div className="modal-backdrop">
+          <section ref={conflictDialog} className="dish-detail week-choice" role="dialog" aria-modal="true" aria-label="Two versions of your kitchen">
+            <h2>Two versions of your kitchen</h2>
+            <p>This device has {conflict.device.dishes.length} dishes. The one saved online has {conflict.saved.dishes.length}. They were changed separately, so please choose.</p>
+            <button className="week-action" onClick={() => resolveConflict("both")}>Keep the dishes from both</button>
+            <button className="week-action quiet" onClick={() => resolveConflict("saved")}>Use the online one</button>
+            <button className="week-action quiet" onClick={() => resolveConflict("device")}>Use this device’s</button>
+          </section>
+        </div>
+      )}
+
+      {status === "offline" && opened && !dishes.length && (
+        <div className="offline-notice" role="alert">
+          <p>Your saved kitchen could not be opened just now. Nothing has been changed.</p>
+          <button className="week-action" onClick={() => void retry()}>Try again</button>
+        </div>
+      )}
+
       <div role="status">
-        {toast && <div className="toast">{toast}{undo && <button onClick={undoPlanChange}>Undo</button>}</div>}
+        {toast && <div className="toast">{toast}{undo && <button onClick={undoLast}>Undo</button>}</div>}
       </div>
     </main>
   );
