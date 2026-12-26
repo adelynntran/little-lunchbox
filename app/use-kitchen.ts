@@ -188,7 +188,7 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
   useEffect(() => {
     void (async () => {
       if (process.env.NODE_ENV === "development" && window.location.search === "?sample") {
-        (await import("./sample-kitchen")).fillEmptyKitchen();
+        await (await import("./sample-kitchen")).fillEmptyKitchen();
       }
       await sync();
     })();

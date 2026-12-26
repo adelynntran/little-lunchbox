@@ -1,4 +1,5 @@
-import { buildWeek, TYPE_SYMBOLS, type Dish, type DishType, type Ingredient } from "./plan";
+import { buildWeek, getWeekOf, TYPE_SYMBOLS, type Dish, type DishType, type Ingredient } from "./plan";
+import { loadIdeaDish, type RecipeIdea } from "./recipe-ideas";
 
 // Made-up dishes for looking at the app on your own computer: npm run dev, then open /?sample
 const item = (name: string, amount: number, unit: string, aisle: string): Ingredient => ({ name, amount, unit, aisle });
@@ -19,9 +20,22 @@ const dishes = [
   dish("Yogurt and banana", "breakfast", 1, [item("Yogurt", 0.5, "cup", "Dairy & eggs"), item("Banana", 1, "", "Produce")]),
 ];
 
+const photo = (file: string) => `https://www.themealdb.com/images/media/meals/${file}.jpg`;
+const picked: RecipeIdea[] = [
+  { id: "53238", name: "Beef pho", cuisine: "Vietnamese", image: photo("pbzcrx1763765096") },
+  { id: "53191", name: "Pad Thai", cuisine: "Thai", image: photo("rg9ze01763479093") },
+  { id: "52831", name: "Chicken Karaage", cuisine: "Japanese", image: photo("tyywsw1505930373") },
+];
+
 /** Fills an empty browser kitchen only; a kitchen with dishes in it is left alone. */
-export function fillEmptyKitchen() {
+export async function fillEmptyKitchen() {
   if (JSON.parse(localStorage.getItem("little-lunchbox-dishes") || "[]").length) return;
-  localStorage.setItem("little-lunchbox-dishes", JSON.stringify(dishes));
-  localStorage.setItem("little-lunchbox-plan", JSON.stringify(buildWeek(dishes)));
+  // Without internet the made-up dishes are enough.
+  const recipes = await Promise.all(picked.map(loadIdeaDish)).catch((): Dish[] => []);
+  const kitchen = [...recipes, ...dishes];
+  const save = (part: string, value: unknown) => localStorage.setItem(`little-lunchbox-${part}`, JSON.stringify(value));
+  save("dishes", kitchen);
+  save("plan", buildWeek(kitchen, 0, getWeekOf(new Date())));
+  save("pantry", ["rice|cup", "garlic|clove"]);
+  save("checked", ["ginger|piece", "cucumber|", "banana|"]);
 }
