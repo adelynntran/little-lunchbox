@@ -1,6 +1,6 @@
 # Little Lunchbox: plan to finish
 
-26 December 2026. Nothing here is live. The first redesigned screen is on the local branch `redesign-weekly-menu`.
+26 December 2026. Nothing here is live. The work is on the local branch `redesign-weekly-menu`.
 
 **Who it is for:** Adelynn and a few friends, fewer than 10 people. It stays private.
 
@@ -12,7 +12,22 @@
 - All four screens are easy to use on a phone, with a keyboard and with a screen reader.
 - The bugs below are fixed, the tests pass and the README is true.
 
-## What I found
+## Where it stands
+
+**Agreed:** Google sign-in through Cloudflare, an empty kitchen for everyone, TheMealDB recipes as suggestions only. All friends have Google accounts and start fresh.
+
+**Built and tested on this Mac, not live:**
+- Safe saving. A failed load can no longer wipe a kitchen, an old device cannot overwrite a newer copy, and the first copy of each day is kept for 30 days.
+- Recipe ideas as swipe cards: left adds to the kitchen, right puts back, a tap shows the ingredients.
+- A Today and a Calendar view of the week. The menu now knows which week it belongs to.
+- Dishes can be edited. Removing one can be undone and leaves the rest of the week alone.
+- Complete meals such as pho are planned, and the Leftovers screen names the right cooking day.
+
+**Still to do:** restyle the other three screens, check Cloudflare's login note, Google sign-in, "paste a link", tidy up.
+
+**Good to know:** the first time the new version opens online, it adds one table to the live database for the daily copies. It changes nothing in the existing one.
+
+## What I found on the first day
 
 | | Finding | How I know |
 |---|---|---|
@@ -25,7 +40,7 @@
 | Old design | On a phone the menu had to be scrolled sideways, and the Add a dish form ran off the screen. Both are fixed on the branch. | Looked at every screen |
 | Small print | The three other screens still have text under 12 px and small buttons. | Measured |
 
-The app builds. Its 3 old tests pass, and so do 4 new ones. The type check has 3 old errors about Cloudflare settings.
+The app builds and all 17 tests pass. The type check has 3 old errors about Cloudflare settings.
 
 ## The order
 
