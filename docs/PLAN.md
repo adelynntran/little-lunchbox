@@ -24,7 +24,7 @@
 - Complete meals such as pho are planned.
 - Leftovers shows what is in the fridge: only cooked food that is not eaten yet, oldest first, with portions left and an eat-by day 3 days after cooking. "Ate it", "Freeze it" and "Threw it out" take one portion each and can be undone. Planned meals count as eaten after 2 pm and 8 pm, unless the person says they did not eat or cook them. Extra portions are listed, and cooked food survives a new mix, a new week and a removed dish. Breakfasts are left out because the app plans them fresh each day.
 
-**Look:** the painted tablecloth, cat and fish are the design. Navy hand-drawn lines, one sheet of paper per screen, a photo or small drawing on every dish. Colour behind a dish is brushed paint. Adelynn will draw their own pictures later.
+**Look:** the painted tablecloth, cat and fish are the design. Every frame, button, line, icon and food picture is a small watercolour picture in `public/art/paint/`, stretched to fit, so nothing is a plain computer shape. One sheet of paper per screen, a photo or small painting on every dish, headings in brush lettering (Mansalva), small text in plain, clear letters (Andika). Adelynn will draw their own pictures later.
 
 **Decided, to build after sign-in: sharing a recipe by code.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend enters it under "Add from a code" in My kitchen, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
 
