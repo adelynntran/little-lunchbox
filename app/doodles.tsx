@@ -100,7 +100,7 @@ export function DishArt({ type, name = "" }: { type: DishType; name?: string }) 
 }
 
 /** The dish's own photo when it has one, otherwise a small drawing. */
-export function DishPicture({ dish, size = "small" }: { dish: Dish; size?: "small" | "medium" }) {
+export function DishPicture({ dish, size = "small" }: { dish: Pick<Dish, "name" | "type" | "image">; size?: "small" | "medium" }) {
   return dish.image
     // eslint-disable-next-line @next/next/no-img-element -- the photo already comes in the size we need
     ? <img className="dish-photo" src={`${dish.image}/${size}`} alt="" loading="lazy" />

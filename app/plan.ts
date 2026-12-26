@@ -1,3 +1,5 @@
+import type { Fridge } from "./fridge";
+
 export type DishType = "main" | "base" | "side" | "breakfast" | "complete";
 export type MealTime = "breakfast" | "lunch" | "dinner";
 export type View = "week" | "kitchen" | "ideas" | "grocery" | "leftovers";
@@ -32,8 +34,11 @@ export type Meal = {
   cookedAt?: string;
 };
 
-/** weekOf is the Monday the menu was mixed for. Menus saved before it existed have none. */
-export type WeekPlan = Record<MealTime, Meal[]> & { weekOf?: string };
+/**
+ * weekOf is the Monday the menu was mixed for, and mixedAt the moment it was mixed: meals before that were never cooked.
+ * Menus saved before these existed have none. The fridge is stored with the menu because most of it follows from it.
+ */
+export type WeekPlan = Record<MealTime, Meal[]> & { weekOf?: string; mixedAt?: number; fridge?: Fridge };
 
 export type KitchenState = {
   dishes: Dish[];
@@ -57,11 +62,13 @@ function localDateKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-/** The Monday of a date's week, such as "2026-12-21". */
-export function getWeekOf(date: Date) {
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
-  return [monday.getFullYear(), monday.getMonth() + 1, monday.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
-}
+/** The visitor's own date, such as "2026-12-21". */
+export const toDateKey = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+
+/** The Monday of a date's week. */
+export const getWeekOf = (date: Date) =>
+  toDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7)));
 
 export function getCalendarWeek(referenceDate: Date) {
   const start = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
@@ -120,7 +127,8 @@ export function composeMeal(lead: Dish, dishes: Dish[], turn = 0): Dish[] {
 
 export const isLead = (dish: Dish) => dish.type === "main" || dish.type === "complete";
 
-export function buildWeek(dishes: Dish[], seed = 0, weekOf?: string): WeekPlan {
+/** mealsOver is how many lunches and dinners have passed: the next one is cooked fresh, not leftovers of a meal nobody made. */
+export function buildWeek(dishes: Dish[], seed = 0, weekOf?: string, mealsOver = 0): WeekPlan {
   const breakfasts = rotate(dishes.filter((dish) => dish.type === "breakfast"), seed);
   const mains = rotate(dishes.filter(isLead), seed);
 
@@ -140,7 +148,7 @@ export function buildWeek(dishes: Dish[], seed = 0, weekOf?: string): WeekPlan {
   while (slot < 14 && mains.length) {
     const main = mains[block % mains.length];
     const components = composeMeal(main, dishes, block + seed);
-    const uses = Math.min(Math.max(main.servings, 2), 3, 14 - slot);
+    const uses = Math.min(Math.max(main.servings, 2), 3, (slot < mealsOver ? mealsOver : 14) - slot);
     const batchIds = Object.fromEntries(components.map((dish) => [dish.id, `batch-${seed}-${block}-${dish.id}`]));
 
     for (let use = 0; use < uses; use += 1) {

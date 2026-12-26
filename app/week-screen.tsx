@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DishArt, DishPicture } from "./doodles";
+import { Paint } from "./paint";
 import { useDialog } from "./use-dialog";
 import {
   describeCooking, describeSlots, getBatchSlots, getCalendarWeek, isCookedFresh, MEAL_TIMES, TYPE_LABELS, WEEKDAYS,
@@ -15,6 +16,8 @@ type WeekScreenProps = {
   calendarDate: Date;
   plan: WeekPlan;
   dishMap: Map<string, Dish>;
+  /** Planned leftovers that are already gone, as "dinner-5". */
+  short: Set<string>;
   opening: boolean;
   savedMessage: string;
   onOpenDish: (dish: Dish) => void;
@@ -24,7 +27,7 @@ type WeekScreenProps = {
 };
 
 export function WeekScreen({
-  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, opening, savedMessage, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
+  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, short, opening, savedMessage, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
 }: WeekScreenProps) {
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
@@ -55,6 +58,7 @@ export function WeekScreen({
     }
 
     const fresh = isCookedFresh(plan, slot);
+    const gone = short.has(`${time}-${dayIndex}`);
     const batch = getBatchSlots(plan, slot);
     const later = describeSlots(batch.slice(1));
     return (
@@ -62,15 +66,17 @@ export function WeekScreen({
         <div className="meal-head">
           <Heading>{title}</Heading>
           <p>
-            <strong>{fresh ? (time === "breakfast" ? "Make" : "Cook") : "Leftovers"}</strong>
-            {!fresh && ` from ${describeSlots([batch[0]])}`}
+            <strong>{fresh ? (time === "breakfast" ? "Make" : "Cook") : gone ? "None left" : "Leftovers"}</strong>
+            {gone && ", swap it for something else"}
+            {!fresh && !gone && ` from ${describeSlots([batch[0]])}`}
             {fresh && later && `, enough for ${later}`}
           </p>
           <button className="swap" onClick={() => { setOpenMeal(null); onSwapMeal(time, dayIndex); }} aria-label={`Swap ${name}`}>Swap</button>
         </div>
         <div className={`lunchbox holds-${dishes.length}`}>
           {dishes.map((dish) => (
-            <button className={`compartment type-${dish.type}`} key={dish.id} onClick={() => { setOpenMeal(null); onOpenDish(dish); }}>
+            <button className="compartment painted" key={dish.id} onClick={() => { setOpenMeal(null); onOpenDish(dish); }}>
+              <Paint type={dish.type} name={dish.name} />
               <DishPicture dish={dish} size="medium" />
               <span><span className="sr-only">{TYPE_LABELS[dish.type]}: </span>{dish.name}</span>
             </button>
@@ -95,15 +101,15 @@ export function WeekScreen({
               {MEAL_TIMES.map((time) => {
                 const [lead] = mealDishes(time, dayIndex);
                 const fresh = isCookedFresh(plan, { dayIndex, time });
-                const state = fresh ? (time === "breakfast" ? "make" : "cook") : "leftovers";
+                const state = fresh ? (time === "breakfast" ? "make" : "cook") : short.has(`${time}-${dayIndex}`) ? "none left" : "leftovers";
                 return (
                   <button
                     key={time}
-                    className={`calendar-meal ${lead ? `type-${lead.type}` : "is-missing"} ${lead && !fresh ? "is-leftovers" : ""}`}
+                    className={`calendar-meal painted ${lead ? fresh ? "" : "is-leftovers" : "is-missing"}`}
                     aria-label={`${day.long} ${time}: ${lead ? `${lead.name}, ${state}` : "nothing planned"}`}
                     onClick={() => setOpenMeal({ dayIndex, time })}
                   >
-                    {lead && fresh && <DishPicture dish={lead} size="medium" />}
+                    {lead && fresh && <><Paint type={lead.type} name={lead.name} /><DishPicture dish={lead} size="medium" /></>}
                     <span>{lead ? lead.name : "Add"}</span>
                     {lead && time !== "breakfast" && <small>{state}</small>}
                   </button>
@@ -133,7 +139,7 @@ export function WeekScreen({
                     <i>{time}</i>
                     <span>
                       {main ? main.name : "nothing planned"}
-                      {main && (isCookedFresh(plan, { dayIndex, time }) ? <em className="cook">cook</em> : <em>leftovers</em>)}
+                      {main && (isCookedFresh(plan, { dayIndex, time }) ? <em className="cook">cook</em> : <em>{short.has(`${time}-${dayIndex}`) ? "none left" : "leftovers"}</em>)}
                     </span>
                   </span>
                 );
@@ -147,6 +153,7 @@ export function WeekScreen({
     );
   }
 
+  const goneToday = MEAL_TIMES.filter((time) => short.has(`${time}-${todayIndex}`));
   const comingDays = WEEKDAYS.map((_, index) => index).filter((index) => index > todayIndex);
   const earlierDays = WEEKDAYS.map((_, index) => index).filter((index) => index < todayIndex);
 
@@ -171,9 +178,9 @@ export function WeekScreen({
       {!hasPlan && !opening && (
         <section className="week-empty">
           <div className="lunchbox holds-3" aria-hidden="true">
-            <span className="compartment type-main"><DishArt type="main" />a main</span>
-            <span className="compartment type-base"><DishArt type="base" />rice or noodles</span>
-            <span className="compartment type-side"><DishArt type="side" />a side</span>
+            <span className="compartment painted"><Paint type="main" /><DishArt type="main" />a main</span>
+            <span className="compartment painted"><Paint type="base" /><DishArt type="base" />rice or noodles</span>
+            <span className="compartment painted"><Paint type="side" /><DishArt type="side" />a side</span>
           </div>
           <div>
             {dishMap.size ? (
@@ -200,7 +207,7 @@ export function WeekScreen({
         <div className="week-layout">
           <section className="today-panel" aria-labelledby="today-title">
             <h2 id="today-title">Today, {WEEKDAYS[todayIndex].long}</h2>
-            <p className="cooking-today">{describeCooking(plan, todayIndex)}</p>
+            <p className="cooking-today">{goneToday.length ? `No food left for ${goneToday.join(" and ")}. Swap ${goneToday.length > 1 ? "them" : "it"} for something else.` : describeCooking(plan, todayIndex)}</p>
             {renderMeals(todayIndex, "h3")}
           </section>
           <section className="week-list" aria-label="Other days this week">

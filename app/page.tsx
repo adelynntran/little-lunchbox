@@ -1,11 +1,17 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { DishPicture, LunchboxMark, NavIcon, Visitors } from "./doodles";
+import { LunchboxMark, NavIcon, Visitors } from "./doodles";
+import {
+  carryFridge, countMealsOver, getFridge, keepFoodOf, MEAL_OVER_AT, sayNotCooked, sayNotEaten, takeFromFreezer, takePortion,
+  type FoodAction, type FridgeFood,
+} from "./fridge";
+import { FridgeScreen } from "./fridge-screen";
 import { IdeasScreen } from "./ideas-screen";
+import { DishFrame } from "./paint";
 import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
-  type Dish, type DishType, type Ingredient, type KitchenState, type MealTime, type View,
+  type Dish, type DishType, type Ingredient, type KitchenState, type MealSlot, type MealTime, type View, type WeekPlan,
 } from "./plan";
 import { useDialog } from "./use-dialog";
 import { useKitchen } from "./use-kitchen";
@@ -59,23 +65,28 @@ export default function Home() {
   const [editing, setEditing] = useState<Dish | null>(null);
 
   const thisWeek = getWeekOf(calendarDate);
+  const dishMap = useMemo(() => new Map(dishes.map((dish) => [dish.id, dish])), [dishes]);
   const plan = useMemo(
-    () => kitchen.plan.weekOf && kitchen.plan.weekOf !== thisWeek ? buildWeek([], 0, thisWeek) : kitchen.plan,
-    [kitchen.plan, thisWeek],
+    () => kitchen.plan.weekOf && kitchen.plan.weekOf !== thisWeek
+      ? { ...buildWeek([], 0, thisWeek), mixedAt: calendarDate.getTime(), fridge: carryFridge(kitchen.plan, dishMap, calendarDate) }
+      : kitchen.plan,
+    [kitchen.plan, dishMap, thisWeek, calendarDate],
   );
 
   const set = <Part extends keyof KitchenState>(part: Part, change: (value: KitchenState[Part]) => KitchenState[Part]) =>
     update((current) => ({ ...current, [part]: change(current[part]) }));
 
   useEffect(() => {
-    let midnightTimer = 0;
+    let timer = 0;
     const refreshCalendar = () => {
       const now = new Date();
       setCalendarDate(now);
-      const nextMidnight = new Date(now);
-      nextMidnight.setHours(24, 0, 1, 0);
-      window.clearTimeout(midnightTimer);
-      midnightTimer = window.setTimeout(refreshCalendar, nextMidnight.getTime() - now.getTime());
+      // Look again when a meal is over, and at midnight.
+      const next = [MEAL_OVER_AT.lunch, MEAL_OVER_AT.dinner, 24]
+        .map((hour) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 1).getTime() - now.getTime())
+        .find((wait) => wait > 0);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(refreshCalendar, next);
     };
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") refreshCalendar();
@@ -85,7 +96,7 @@ export default function Home() {
     window.addEventListener("focus", refreshCalendar);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      window.clearTimeout(midnightTimer);
+      window.clearTimeout(timer);
       window.removeEventListener("focus", refreshCalendar);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
@@ -104,8 +115,6 @@ export default function Home() {
   const dishDialog = useDialog<HTMLElement>(!!selectedDish, closeDish);
   const addDishDialog = useDialog<HTMLFormElement>(showAddDish, closeAddDish);
   const conflictDialog = useDialog<HTMLElement>(!!conflict, () => undefined);
-
-  const dishMap = useMemo(() => new Map(dishes.map((dish) => [dish.id, dish])), [dishes]);
 
   const filteredDishes = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -147,23 +156,8 @@ export default function Home() {
     return groups;
   }, {}), [toBuy]);
 
-  const leftoverBatches = useMemo(() => {
-    const batches = new Map<string, { dish: Dish; uses: { day: string; time: MealTime }[] }>();
-    WEEKDAYS.forEach((weekday, dayIndex) => {
-      MEAL_TIMES.forEach((time) => {
-        const meal = plan[time][dayIndex];
-        meal?.componentIds.forEach((dishId) => {
-          const batchId = meal.batchIds[dishId];
-          const dish = dishMap.get(dishId);
-          if (!batchId || !dish) return;
-          const entry = batches.get(batchId) || { dish, uses: [] };
-          entry.uses.push({ day: weekday.short, time });
-          batches.set(batchId, entry);
-        });
-      });
-    });
-    return [...batches.values()].filter((batch) => batch.uses.length > 1);
-  }, [plan, dishMap]);
+  // Reads the saved menu, not this week's, so last week's food is still there on Monday.
+  const fridge = useMemo(() => getFridge(kitchen.plan, dishMap, calendarDate), [kitchen.plan, dishMap, calendarDate]);
 
   function notify(message: string, undoWith?: () => void) {
     setToast(message);
@@ -182,8 +176,16 @@ export default function Home() {
       return;
     }
     const undoMenu = menuUndo();
+    const now = new Date();
     update((current) => ({
-      ...current, seed: current.seed + 1, checkedItems: [], plan: buildWeek(current.dishes, current.seed + 1, thisWeek),
+      ...current,
+      seed: current.seed + 1,
+      checkedItems: [],
+      plan: {
+        ...buildWeek(current.dishes, current.seed + 1, thisWeek, countMealsOver(thisWeek, now)),
+        mixedAt: now.getTime(),
+        fridge: carryFridge(current.plan, dishMap, now),
+      },
     }));
     notify("New week mixed.", undoMenu);
   }
@@ -208,6 +210,25 @@ export default function Home() {
     const undoMenu = menuUndo();
     set("plan", () => ({ ...plan, [time]: plan[time].map((old, index) => index === dayIndex ? meal : old) }));
     notify(`${WEEKDAYS[dayIndex].long} ${time} swapped.`, undoMenu);
+  }
+
+  function takeFood(food: FridgeFood, action: FoodAction) {
+    const undoMenu = menuUndo();
+    const next = takePortion(kitchen.plan, dishMap, new Date(), food, action);
+    set("plan", () => next);
+    notify({ ate: `Ate 1 ${food.name}.`, froze: `1 ${food.name} is in the freezer.`, threw: `Threw out 1 ${food.name}.` }[action], undoMenu);
+  }
+
+  function thaw(id: string) {
+    const undoMenu = menuUndo();
+    set("plan", (current) => takeFromFreezer(current, id));
+    notify("Took 1 out of the freezer.", undoMenu);
+  }
+
+  function correctMeal(slot: MealSlot, message: string, correct: (plan: WeekPlan, slot: MealSlot) => WeekPlan) {
+    const undoMenu = menuUndo();
+    set("plan", (current) => correct(current, slot));
+    notify(message, undoMenu);
   }
 
   function undoLast() {
@@ -260,7 +281,11 @@ export default function Home() {
 
   function removeDish(dish: Dish) {
     const before = dishes;
-    set("dishes", (current) => current.filter(({ id }) => id !== dish.id));
+    update((current) => ({
+      ...current,
+      dishes: current.dishes.filter(({ id }) => id !== dish.id),
+      plan: keepFoodOf(current.plan, dishMap, new Date(), dish.id),
+    }));
     setSelectedDish(null);
     notify(`${dish.name} removed.`, () => set("dishes", () => before));
   }
@@ -316,6 +341,7 @@ export default function Home() {
             calendarDate={calendarDate}
             plan={plan}
             dishMap={dishMap}
+            short={fridge.short}
             opening={!opened}
             view={weekView}
             onChangeView={setWeekView}
@@ -357,7 +383,7 @@ export default function Home() {
             <div className="dish-grid">
               {filteredDishes.map((dish) => (
                 <button className="recipe-card" key={dish.id} onClick={() => setSelectedDish(dish)}>
-                  <span className={`card-picture type-${dish.type}`}><DishPicture dish={dish} size="medium" /></span>
+                  <DishFrame dish={dish} className="card-picture" />
                   <strong>{dish.name}</strong>
                   <span className="card-note">{TYPE_LABELS[dish.type]}, makes {dish.servings}</span>
                 </button>
@@ -419,30 +445,15 @@ export default function Home() {
         )}
 
         {view === "leftovers" && (
-          <>
-            <header className="screen-header">
-              <div>
-                <h1>Leftovers</h1>
-                <p>Cook once, eat it again in the next few days.</p>
-              </div>
-            </header>
-            {!leftoverBatches.length ? (
-              <div className="empty-state"><i className="cat" /><h2>No leftovers yet.</h2><p>When your week eats a dish twice, you will see the days here.</p><button className="button" onClick={() => setView("week")}>Go to this week</button></div>
-            ) : (
-              <ul className="batch-list">
-                {leftoverBatches.map(({ dish, uses: [cooked, ...eaten] }, index) => (
-                  <li key={`${dish.id}-${index}`}>
-                    <span className={`card-picture type-${dish.type}`}><DishPicture dish={dish} size="medium" /></span>
-                    <div>
-                      <h2>{dish.name}</h2>
-                      <p><b>Cook {cooked.day} {cooked.time}</b></p>
-                      <p>Eat again {eaten.map((use) => `${use.day} ${use.time}`).join(", ")}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <FridgeScreen
+            fridge={fridge}
+            now={calendarDate}
+            onTake={takeFood}
+            onTakeFromFreezer={thaw}
+            onNotEaten={(slot) => correctMeal(slot, "Back in the fridge.", sayNotEaten)}
+            onNotCooked={(slot) => correctMeal(slot, "Taken out of your week.", sayNotCooked)}
+            onOpenWeek={() => setView("week")}
+          />
         )}
       </section>
 
@@ -451,7 +462,7 @@ export default function Home() {
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close dish details" onClick={() => setSelectedDish(null)} />
           <section ref={dishDialog} className="dish-detail" role="dialog" aria-modal="true" aria-label={selectedDish.name}>
             <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close">×</button>
-            <span className={`detail-picture type-${selectedDish.type}`}><DishPicture dish={selectedDish} size="medium" /></span>
+            <DishFrame dish={selectedDish} className="detail-picture" />
             <h2>{selectedDish.name}</h2>
             <p>{selectedDish.families.join(", ")} {TYPE_LABELS[selectedDish.type]}, makes {selectedDish.servings} {selectedDish.servings === 1 ? "meal" : "meals"}</p>
             <h3>Ingredients</h3>
