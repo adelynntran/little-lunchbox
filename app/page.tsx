@@ -5,6 +5,8 @@ import {
   buildWeek, compatible, getCalendarWeek, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
   type Dish, type DishType, type Ingredient, type KitchenState, type Meal, type MealTime, type SyncStatus, type View, type WeekPlan,
 } from "./plan";
+import { useDialog } from "./use-dialog";
+import { WeekScreen } from "./week-screen";
 
 const LEGACY_STARTER_DISH_IDS = new Set([
   "viet-pork", "ginger-salmon", "miso-chicken", "tomato-eggs", "lemon-chicken",
@@ -41,10 +43,11 @@ const blankIngredient = (): Ingredient => ({ name: "", amount: 1, unit: "", aisl
 
 const makeId = (prefix: string) => `${prefix}-${globalThis.crypto.randomUUID()}`;
 
+type Undo = Pick<KitchenState, "plan" | "seed" | "checkedItems">;
+
 export default function Home() {
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [view, setView] = useState<View>("week");
-  const [mealTime, setMealTime] = useState<MealTime>("dinner");
   const [dishes, setDishes] = useState<Dish[]>([]);
   const [seed, setSeed] = useState(0);
   const [plan, setPlan] = useState<WeekPlan>(() => buildWeek([]));
@@ -56,6 +59,7 @@ export default function Home() {
   const [pantryItems, setPantryItems] = useState<string[]>([]);
   const [showPantry, setShowPantry] = useState(false);
   const [toast, setToast] = useState("");
+  const [undo, setUndo] = useState<Undo | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("loading");
   const [newDish, setNewDish] = useState({
@@ -98,6 +102,9 @@ export default function Home() {
       let cachedSeed = 0;
 
       try {
+        if (process.env.NODE_ENV === "development" && window.location.search === "?sample") {
+          (await import("./sample-kitchen")).fillEmptyKitchen();
+        }
         const savedDishes = localStorage.getItem("little-lunchbox-dishes");
         const savedPlan = localStorage.getItem("little-lunchbox-plan");
         const savedPantry = localStorage.getItem("little-lunchbox-pantry");
@@ -218,9 +225,14 @@ export default function Home() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 2600);
+    const timer = window.setTimeout(() => { setToast(""); setUndo(null); }, undo ? 8000 : 2600);
     return () => window.clearTimeout(timer);
-  }, [toast]);
+  }, [toast, undo]);
+
+  const closeDish = () => setSelectedDish(null);
+  const closeAddDish = () => setShowAddDish(false);
+  const dishDialog = useDialog<HTMLElement>(!!selectedDish, closeDish);
+  const addDishDialog = useDialog<HTMLFormElement>(showAddDish, closeAddDish);
 
   const dishMap = useMemo(() => new Map(dishes.map((dish) => [dish.id, dish])), [dishes]);
 
@@ -282,17 +294,22 @@ export default function Home() {
     return [...batches.values()].filter((batch) => batch.uses.length > 1);
   }, [plan, dishMap]);
 
+  function notify(message: string, undoTo: Undo | null = null) {
+    setToast(message);
+    setUndo(undoTo);
+  }
+
   function regenerateWeek() {
     if (!dishes.length) {
       setView("kitchen");
-      setToast("Add your first dish, then I can plan the week!");
+      notify("Add your first dish, then I can plan the week!");
       return;
     }
     const nextSeed = seed + 1;
     setSeed(nextSeed);
     setPlan(buildWeek(dishes, nextSeed));
     setCheckedItems([]);
-    setToast("A fresh week is on the table!");
+    notify("New week mixed.", { plan, seed, checkedItems });
   }
 
   function regenerateMeal(time: MealTime, dayIndex: number) {
@@ -302,6 +319,7 @@ export default function Home() {
       const index = breakfasts.findIndex((dish) => dish.id === current);
       const next = breakfasts[(index + 1 + breakfasts.length) % breakfasts.length];
       if (!next) return;
+      if (next.id === current) return notify("That is your only breakfast. Add another to swap.");
       const batch = makeId(`remix-${next.id}`);
       setPlan((currentPlan) => ({
         ...currentPlan,
@@ -315,6 +333,7 @@ export default function Home() {
       const currentIndex = mains.findIndex((dish) => dish.id === currentMain?.id);
       const main = mains[(currentIndex + 1 + mains.length) % mains.length];
       if (!main) return;
+      if (main.id === currentMain?.id) return notify("That is your only main dish. Add another to swap.");
       const base = dishes.find((dish) => dish.type === "base" && compatible(main, dish));
       const side = dishes.find((dish) => dish.type === "side" && compatible(main, dish));
       const components = [main, base, side].filter(Boolean) as Dish[];
@@ -330,7 +349,20 @@ export default function Home() {
         [time]: currentPlan[time].map((meal, index) => index === dayIndex ? newMeal : meal),
       }));
     }
-    setToast(`${WEEKDAYS[dayIndex].long} ${time} remixed`);
+    notify(`${WEEKDAYS[dayIndex].long} ${time} swapped.`, { plan, seed, checkedItems });
+  }
+
+  function undoPlanChange() {
+    if (!undo) return;
+    setPlan(undo.plan);
+    setSeed(undo.seed);
+    setCheckedItems(undo.checkedItems);
+    notify("Put back.");
+  }
+
+  function openAddDish(type: DishType) {
+    setNewDish((current) => ({ ...current, type }));
+    setShowAddDish(true);
   }
 
   function submitDish(event: FormEvent) {
@@ -351,7 +383,7 @@ export default function Home() {
     setDishes((current) => [...current, dish]);
     setNewDish({ name: "", type: "main", families: "", servings: 2, recipe: "", link: "", ingredients: [blankIngredient()] });
     setShowAddDish(false);
-    setToast(`${dish.name} joined your kitchen`);
+    notify(`${dish.name} joined your kitchen`);
   }
 
   function removeDish(id: string) {
@@ -359,7 +391,7 @@ export default function Home() {
     setDishes(nextDishes);
     setPlan(buildWeek(nextDishes, seed + 1));
     setSelectedDish(null);
-    setToast("Dish removed from your kitchen");
+    notify("Dish removed from your kitchen");
   }
 
   function updateIngredient(index: number, key: keyof Ingredient, value: string | number) {
@@ -370,11 +402,18 @@ export default function Home() {
   }
 
   const navItems: { id: View; label: string; icon: string }[] = [
-    { id: "week", label: "this week", icon: "▦" },
-    { id: "kitchen", label: "my kitchen", icon: "⌂" },
-    { id: "grocery", label: "grocery list", icon: "☷" },
-    { id: "leftovers", label: "leftovers", icon: "↺" },
+    { id: "week", label: "This week", icon: "M3 5h18v16H3zM3 10h18M8 2v5M16 2v5" },
+    { id: "kitchen", label: "My kitchen", icon: "M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM1.5 12H4M20 12h2.5M9 6V3M15 6V3" },
+    { id: "grocery", label: "Grocery list", icon: "M3 9h18l-2 12H5zM8 9l3-6M16 9l-3-6" },
+    { id: "leftovers", label: "Leftovers", icon: "M3 7h18v4H3zM5 11h14l-1 9H6z" },
   ];
+  const savedMessage = {
+    loading: "Opening your kitchen…",
+    saving: "Saving…",
+    synced: "Saved across devices",
+    local: "Saved on this device",
+    offline: "Offline, saved on this device",
+  }[syncStatus];
   const calendarWeek = getCalendarWeek(calendarDate);
 
   return (
@@ -386,20 +425,17 @@ export default function Home() {
         </button>
         <nav className="main-nav" aria-label="Main navigation">
           {navItems.map((item) => (
-            <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} onClick={() => setView(item.id)}>
-              <span>{item.icon}</span>{item.label}
-              {item.id === "grocery" && <small>{Math.max(0, groceryItems.length - pantryItems.length)}</small>}
+            <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} aria-current={view === item.id ? "page" : undefined} onClick={() => setView(item.id)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={item.icon} /></svg>
+              <span>{item.label}</span>
+              {item.id === "grocery" && groceryItems.length > pantryItems.length && <small>{groceryItems.length - pantryItems.length}</small>}
             </button>
           ))}
         </nav>
         <div className="sidebar-note">
           <div className={`sync-status status-${syncStatus}`}>
             <i />
-            {syncStatus === "loading" && "opening your kitchen..."}
-            {syncStatus === "saving" && "saving..."}
-            {syncStatus === "synced" && "saved across devices"}
-            {syncStatus === "local" && "saved on this device"}
-            {syncStatus === "offline" && "offline · saved locally"}
+            {savedMessage}
           </div>
           <span className="note-doodle">⌁</span>
           <p>Good food,<br />all figured out.</p>
@@ -408,62 +444,17 @@ export default function Home() {
 
       <section className="content">
         {view === "week" && (
-          <>
-            <header className="page-header">
-              <div>
-                <p className="eyebrow" suppressHydrationWarning>{calendarWeek.label} · FOR ONE</p>
-                <h1>What are we eating?</h1>
-                <p className="subtitle">{dishes.length ? "Your week is planned, your leftovers are loved." : "Start with a few favorite dishes and I’ll plan the rest."}</p>
-              </div>
-              <button className="primary-button" onClick={regenerateWeek}><span>✦</span> mix me a new week</button>
-            </header>
-
-            <div className="planner-wrap">
-              <div className="tape" aria-hidden="true" />
-              <div className="planner-toolbar">
-                <div className="meal-tabs" role="tablist" aria-label="Meal time">
-                  {(["breakfast", "lunch", "dinner"] as MealTime[]).map((time) => (
-                    <button role="tab" aria-selected={mealTime === time} className={mealTime === time ? "selected" : ""} key={time} onClick={() => setMealTime(time)}>{time}</button>
-                  ))}
-                </div>
-                <p><span className="leftover-dot" /> softly shaded = leftovers</p>
-              </div>
-              <div className="week-grid">
-                {!dishes.length ? (
-                  <div className="planner-empty">
-                    <span>⌂</span>
-                    <h2>Your menu is ready for its first recipe.</h2>
-                    <p>Add dishes to your kitchen, then mix a week from your own food.</p>
-                    <button onClick={() => setShowAddDish(true)}>＋ add my first dish</button>
-                  </div>
-                ) : calendarWeek.days.map((day, dayIndex) => {
-                  const meal = plan[mealTime][dayIndex];
-                  return (
-                    <article className={`day-card ${day.key === calendarWeek.todayKey ? "today" : ""} ${meal?.leftover ? "has-leftover" : ""}`} key={day.key}>
-                      <div className="day-heading">
-                        <span>{day.short}</span>
-                        <strong suppressHydrationWarning>{day.date}</strong>
-                      </div>
-                      {meal?.leftover && <span className="leftover-stamp">LEFTOVERS</span>}
-                      <div className="meal-components">
-                        {meal?.componentIds.map((dishId) => {
-                          const dish = dishMap.get(dishId);
-                          if (!dish) return null;
-                          return (
-                            <button className={`dish type-${dish.type}`} key={dish.id} onClick={() => setSelectedDish(dish)}>
-                              <span className="dish-label">{TYPE_LABELS[dish.type]}</span>
-                              <span className="dish-name">{dish.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {!!meal?.componentIds.length && <button className="remix" onClick={() => regenerateMeal(mealTime, dayIndex)} aria-label={`Regenerate ${day.long} ${mealTime}`}>↻</button>}
-                    </article>
-                  );
-                })}
-              </div>
-            </div>
-          </>
+          <WeekScreen
+            calendarDate={calendarDate}
+            plan={plan}
+            dishMap={dishMap}
+            opening={!loaded}
+            savedMessage={savedMessage}
+            onOpenDish={setSelectedDish}
+            onSwapMeal={regenerateMeal}
+            onNewWeek={regenerateWeek}
+            onAddDish={openAddDish}
+          />
         )}
 
         {view === "kitchen" && (
@@ -605,7 +596,7 @@ export default function Home() {
       {selectedDish && (
         <div className="modal-backdrop">
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close dish details" onClick={() => setSelectedDish(null)} />
-          <section className={`dish-detail type-${selectedDish.type}`} role="dialog" aria-modal="true" aria-label={selectedDish.name}>
+          <section ref={dishDialog} className={`dish-detail type-${selectedDish.type}`} role="dialog" aria-modal="true" aria-label={selectedDish.name}>
             <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close">×</button>
             <span className="detail-symbol">{selectedDish.symbol}</span>
             <p className="eyebrow">{TYPE_LABELS[selectedDish.type]}</p>
@@ -623,7 +614,7 @@ export default function Home() {
       {showAddDish && (
         <div className="modal-backdrop">
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close add dish form" onClick={() => setShowAddDish(false)} />
-          <form className="add-dish-modal" onSubmit={submitDish}>
+          <form ref={addDishDialog} role="dialog" aria-modal="true" aria-label="Add a dish" className="add-dish-modal" onSubmit={submitDish}>
             <button type="button" className="modal-close" onClick={() => setShowAddDish(false)} aria-label="Close">×</button>
             <p className="eyebrow">A NEW RECIPE CARD</p>
             <h2>Add a dish</h2>
@@ -656,7 +647,9 @@ export default function Home() {
         </div>
       )}
 
-      {toast && <div className="toast" role="status">{toast}</div>}
+      <div role="status">
+        {toast && <div className="toast">{toast}{undo && <button onClick={undoPlanChange}>Undo</button>}</div>}
+      </div>
     </main>
   );
 }
