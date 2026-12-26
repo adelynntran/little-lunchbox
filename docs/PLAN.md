@@ -23,7 +23,11 @@
 - Dishes can be edited. Removing one can be undone and leaves the rest of the week alone.
 - Complete meals such as pho are planned, and the Leftovers screen names the right cooking day.
 
-**Still to do:** restyle the other three screens, check Cloudflare's login note, Google sign-in, "paste a link", tidy up.
+**Look:** the painted tablecloth, cat and fish are the design. Navy hand-drawn lines, one sheet of paper per screen, a photo or small drawing on every dish.
+
+**Decided, to build after sign-in: sharing a recipe by code.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend enters it under "Add from a code" in My kitchen, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
+
+**Still to do:** check Cloudflare's login note, Google sign-in, "paste a link", tidy up.
 
 **Good to know:** the first time the new version opens online, it adds one table to the live database for the daily copies. It changes nothing in the existing one.
 
