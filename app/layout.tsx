@@ -5,8 +5,8 @@ export const metadata: Metadata = {
   title: "Little Lunchbox",
   description: "A cozy weekly menu and grocery list maker.",
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/art/paint/icon.png",
+    shortcut: "/art/paint/icon.png",
   },
 };
 

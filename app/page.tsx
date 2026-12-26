@@ -1,14 +1,13 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { LunchboxMark, NavIcon, Visitors } from "./doodles";
+import { DishFrame, Visitors } from "./doodles";
 import {
   carryFridge, countMealsOver, getFridge, keepFoodOf, MEAL_OVER_AT, sayNotCooked, sayNotEaten, takeFromFreezer, takePortion,
   type FoodAction, type FridgeFood,
 } from "./fridge";
 import { FridgeScreen } from "./fridge-screen";
 import { IdeasScreen } from "./ideas-screen";
-import { DishFrame } from "./paint";
 import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
   type Dish, type DishType, type Ingredient, type KitchenState, type MealSlot, type MealTime, type View, type WeekPlan,
@@ -319,13 +318,13 @@ export default function Home() {
     <main className={`site-shell view-${view}`}>
       <aside className="sidebar">
         <button className="brand" onClick={() => setView("week")} aria-label="Little Lunchbox home">
-          <LunchboxMark />
+          <i className="lunchbox-mark" />
           <span>little lunchbox</span>
         </button>
         <nav className="main-nav" aria-label="Main navigation">
           {navItems.map((item) => (
             <button key={item.id} className={`nav-item ${activeTab === item.id ? "active" : ""}`} aria-current={activeTab === item.id ? "page" : undefined} onClick={() => setView(item.id)}>
-              <NavIcon view={item.id} />
+              <i className={`nav-icon is-${item.id}`} />
               <span>{item.label}</span>
               {item.id === "grocery" && toBuy.length > boughtCount && <small>{toBuy.length - boughtCount}</small>}
             </button>
@@ -410,7 +409,7 @@ export default function Home() {
             ) : (
               <>
                 <div className="grocery-progress">
-                  <div className="swim-lane" style={{ "--done": bought } as React.CSSProperties} aria-hidden="true"><i className="trout" /></div>
+                  <div className="river" style={{ "--done": bought } as React.CSSProperties} aria-hidden="true"><i className="river-swum" /><i className="trout" /></div>
                   <p>{boughtCount === toBuy.length ? "All done. Time to cook!" : `${boughtCount} of ${toBuy.length} in the basket`}</p>
                 </div>
                 <div className="grocery-columns">
@@ -422,7 +421,7 @@ export default function Home() {
                         return (
                           <div className={`grocery-item ${done ? "is-done" : ""}`} key={item.key}>
                             <button className="check-button" aria-pressed={done} onClick={() => set("checkedItems", (current) => done ? current.filter((key) => key !== item.key) : [...current, item.key])}>
-                              <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path className="check-ring" d="M14 2.500c7 0 11.500 5 11.500 11.500S21 25.500 14 25.500 2.500 21 2.500 14 7 2.500 14 2.500Z" />{done && <path className="check-tick" d="m8 14.500 4.500 4.500L20.500 9.500" />}</svg>
+                              <i className="check-mark" aria-hidden="true" />
                               <span>{item.name}</span>
                               <span className="grocery-amount">{formatAmount(item)}</span>
                             </button>
@@ -461,7 +460,7 @@ export default function Home() {
         <div className="modal-backdrop">
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close dish details" onClick={() => setSelectedDish(null)} />
           <section ref={dishDialog} className="dish-detail" role="dialog" aria-modal="true" aria-label={selectedDish.name}>
-            <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close">×</button>
+            <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close" />
             <DishFrame dish={selectedDish} className="detail-picture" />
             <h2>{selectedDish.name}</h2>
             <p>{selectedDish.families.join(", ")} {TYPE_LABELS[selectedDish.type]}, makes {selectedDish.servings} {selectedDish.servings === 1 ? "meal" : "meals"}</p>
@@ -482,7 +481,7 @@ export default function Home() {
         <div className="modal-backdrop">
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close add dish form" onClick={closeAddDish} />
           <form ref={addDishDialog} role="dialog" aria-modal="true" aria-label={editing ? "Edit dish" : "Add a dish"} className="add-dish-modal" onSubmit={submitDish}>
-            <button type="button" className="modal-close" onClick={closeAddDish} aria-label="Close">×</button>
+            <button type="button" className="modal-close" onClick={closeAddDish} aria-label="Close" />
             <h2>{editing ? "Edit dish" : "Add a dish"}</h2>
             <div className="form-grid two">
               <label><span>Dish name</span><input required value={newDish.name} onChange={(event) => setNewDish({ ...newDish, name: event.target.value })} placeholder="e.g. lemongrass pork" /></label>

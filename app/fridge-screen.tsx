@@ -1,5 +1,5 @@
 import { addDays, MEAL_OVER_AT, type FoodAction, type FridgeFood, type getFridge } from "./fridge";
-import { DishFrame } from "./paint";
+import { DishFrame } from "./doodles";
 import { describeSlots, toDateKey, WEEKDAYS, type MealSlot } from "./plan";
 
 type FridgeScreenProps = {

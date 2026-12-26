@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { DishArt, DishPicture } from "./doodles";
-import { Paint } from "./paint";
+import { DishArt, DishPicture, washOf } from "./doodles";
 import { useDialog } from "./use-dialog";
 import {
   describeCooking, describeSlots, getBatchSlots, getCalendarWeek, isCookedFresh, MEAL_TIMES, TYPE_LABELS, WEEKDAYS,
@@ -75,8 +74,7 @@ export function WeekScreen({
         </div>
         <div className={`lunchbox holds-${dishes.length}`}>
           {dishes.map((dish) => (
-            <button className="compartment painted" key={dish.id} onClick={() => { setOpenMeal(null); onOpenDish(dish); }}>
-              <Paint type={dish.type} name={dish.name} />
+            <button className={`compartment ${washOf(dish)}`} key={dish.id} onClick={() => { setOpenMeal(null); onOpenDish(dish); }}>
               <DishPicture dish={dish} size="medium" />
               <span><span className="sr-only">{TYPE_LABELS[dish.type]}: </span>{dish.name}</span>
             </button>
@@ -105,11 +103,11 @@ export function WeekScreen({
                 return (
                   <button
                     key={time}
-                    className={`calendar-meal painted ${lead ? fresh ? "" : "is-leftovers" : "is-missing"}`}
+                    className={`calendar-meal ${lead ? fresh ? washOf(lead) : "is-leftovers" : "is-missing"}`}
                     aria-label={`${day.long} ${time}: ${lead ? `${lead.name}, ${state}` : "nothing planned"}`}
                     onClick={() => setOpenMeal({ dayIndex, time })}
                   >
-                    {lead && fresh && <><Paint type={lead.type} name={lead.name} /><DishPicture dish={lead} size="medium" /></>}
+                    {lead && fresh && <DishPicture dish={lead} size="medium" />}
                     <span>{lead ? lead.name : "Add"}</span>
                     {lead && time !== "breakfast" && <small>{state}</small>}
                   </button>
@@ -145,7 +143,7 @@ export function WeekScreen({
                 );
               })}
             </span>
-            <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+            <i className="chevron" aria-hidden="true" />
           </button>
         </h3>
         <div id={`day-${dayIndex}`} hidden={!open}>{open && renderMeals(dayIndex, "h4")}</div>
@@ -178,9 +176,9 @@ export function WeekScreen({
       {!hasPlan && !opening && (
         <section className="week-empty">
           <div className="lunchbox holds-3" aria-hidden="true">
-            <span className="compartment painted"><Paint type="main" /><DishArt type="main" />a main</span>
-            <span className="compartment painted"><Paint type="base" /><DishArt type="base" />rice or noodles</span>
-            <span className="compartment painted"><Paint type="side" /><DishArt type="side" />a side</span>
+            <span className={`compartment ${washOf({ type: "main" })}`}><DishArt type="main" />a main</span>
+            <span className={`compartment ${washOf({ type: "base" })}`}><DishArt type="base" />rice or noodles</span>
+            <span className={`compartment ${washOf({ type: "side" })}`}><DishArt type="side" />a side</span>
           </div>
           <div>
             {dishMap.size ? (
