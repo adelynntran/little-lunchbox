@@ -53,12 +53,14 @@ export function IdeasScreen({ dishes, pantryItems, onAdd, onProblem, onDone }: I
 
   return (
     <div className="ideas-screen">
-      <header>
-        <button className="back-link" onClick={onDone}>Back to my kitchen</button>
-        <h1>Recipe ideas</h1>
-        <p>Swipe left to add it, right to put it back.</p>
+      <header className="screen-header">
+        <div>
+          <button className="back-link" onClick={onDone}>Back to my kitchen</button>
+          <h1>Recipe ideas</h1>
+          <p>Swipe left to add it, right to put it back.</p>
+        </div>
       </header>
-      <div className="cuisine-row" role="group" aria-label="Cuisine">
+      <div className="chip-row" role="group" aria-label="Cuisine">
         {(["All", ...Object.keys(CUISINES)] as (Cuisine | "All")[]).map((name) => (
           <button key={name} aria-pressed={cuisine === name} onClick={() => setCuisine(name)}>{name}</button>
         ))}
@@ -68,7 +70,7 @@ export function IdeasScreen({ dishes, pantryItems, onAdd, onProblem, onDone }: I
       {state === "failed" && (
         <div role="alert">
           <p>The recipe ideas would not load. Your own kitchen is fine.</p>
-          <button className="week-action" onClick={() => { setState("loading"); setAttempt(attempt + 1); }}>Try again</button>
+          <button className="button" onClick={() => { setState("loading"); setAttempt(attempt + 1); }}>Try again</button>
         </div>
       )}
       {state === "ready" && !top && <p>You have added every {cuisine === "All" ? "" : `${cuisine} `}idea. Pick another cuisine, or add your own dishes.</p>}
@@ -178,8 +180,8 @@ function IdeaCard({ idea, usual, onAdd, onPutBack }: IdeaCardProps) {
         {shift > 30 && <span className="idea-verdict to-pile">Back in the pile</span>}
       </article>
       <div className="idea-choices">
-        <button className="week-action" onClick={() => decide("left")}>← Add to kitchen</button>
-        <button className="week-action quiet" onClick={() => decide("right")}>Put back →</button>
+        <button className="button" onClick={() => decide("left")}>← Add to kitchen</button>
+        <button className="button is-quiet" onClick={() => decide("right")}>Put back →</button>
       </div>
     </>
   );

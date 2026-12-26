@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { DishPicture, LunchboxMark, NavIcon, Visitors } from "./doodles";
 import { IdeasScreen } from "./ideas-screen";
 import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
@@ -95,6 +96,8 @@ export default function Home() {
     const timer = window.setTimeout(() => { setToast(""); setUndo(null); }, undo ? 8000 : 2600);
     return () => window.clearTimeout(timer);
   }, [toast, undo]);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [view]);
 
   const closeDish = () => setSelectedDish(null);
   const closeAddDish = () => { setShowAddDish(false); setEditing(null); setNewDish(blankDish()); };
@@ -269,11 +272,11 @@ export default function Home() {
     }));
   }
 
-  const navItems: { id: View; label: string; icon: string }[] = [
-    { id: "week", label: "This week", icon: "M3 5h18v16H3zM3 10h18M8 2v5M16 2v5" },
-    { id: "kitchen", label: "My kitchen", icon: "M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM1.5 12H4M20 12h2.5M9 6V3M15 6V3" },
-    { id: "grocery", label: "Grocery list", icon: "M3 9h18l-2 12H5zM8 9l3-6M16 9l-3-6" },
-    { id: "leftovers", label: "Leftovers", icon: "M3 7h18v4H3zM5 11h14l-1 9H6z" },
+  const navItems: { id: View; label: string }[] = [
+    { id: "week", label: "This week" },
+    { id: "kitchen", label: "My kitchen" },
+    { id: "grocery", label: "Grocery list" },
+    { id: "leftovers", label: "Leftovers" },
   ];
   const savedMessage = {
     loading: "Opening your kitchen…",
@@ -285,34 +288,29 @@ export default function Home() {
   }[status];
   const activeTab = view === "ideas" ? "kitchen" : view;
   const calendarWeek = getCalendarWeek(calendarDate);
+  const bought = boughtCount / Math.max(toBuy.length, 1);
 
   return (
     <main className={`site-shell view-${view}`}>
       <aside className="sidebar">
         <button className="brand" onClick={() => setView("week")} aria-label="Little Lunchbox home">
-          <span className="brand-mark">✿</span>
-          <span>little<br />lunchbox</span>
+          <LunchboxMark />
+          <span>little lunchbox</span>
         </button>
         <nav className="main-nav" aria-label="Main navigation">
           {navItems.map((item) => (
             <button key={item.id} className={`nav-item ${activeTab === item.id ? "active" : ""}`} aria-current={activeTab === item.id ? "page" : undefined} onClick={() => setView(item.id)}>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={item.icon} /></svg>
+              <NavIcon view={item.id} />
               <span>{item.label}</span>
-              {item.id === "grocery" && !!toBuy.length && <small>{toBuy.length}</small>}
+              {item.id === "grocery" && toBuy.length > boughtCount && <small>{toBuy.length - boughtCount}</small>}
             </button>
           ))}
         </nav>
-        <div className="sidebar-note">
-          <div className={`sync-status status-${status}`}>
-            <i />
-            {savedMessage}
-          </div>
-          <span className="note-doodle">⌁</span>
-          <p>Good food,<br />all figured out.</p>
-        </div>
+        <p className={`sync-status status-${status}`}>{savedMessage}</p>
       </aside>
 
       <section className="content">
+        <Visitors view={view} />
         {view === "week" && (
           <WeekScreen
             calendarDate={calendarDate}
@@ -336,138 +334,114 @@ export default function Home() {
 
         {view === "kitchen" && (
           <>
-            <header className="page-header kitchen-header">
+            <header className="screen-header">
               <div>
-                <p className="eyebrow">YOUR REUSABLE DISH BOX</p>
                 <h1>My kitchen</h1>
-                <p className="subtitle">Every dish you teach me makes next week easier.</p>
+                <p>{dishes.length === 1 ? "1 dish" : `${dishes.length || "No"} dishes`} to mix your weeks from.</p>
               </div>
               <div className="kitchen-actions">
-                <button className="primary-button" onClick={() => openAddDish()}><span>＋</span> add a dish</button>
-                <button className="primary-button is-quiet" onClick={() => setView("ideas")}>browse recipe ideas</button>
+                <button className="button" onClick={() => openAddDish()}>Add a dish</button>
+                <button className="button is-quiet" onClick={() => setView("ideas")}>Browse recipe ideas</button>
               </div>
             </header>
-            <section className="kitchen-paper">
-              <div className="kitchen-controls">
-                <label className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="search dishes or ingredients..." /></label>
-                <div className="filter-row" aria-label="Filter dishes by type">
+            {!!dishes.length && (
+              <>
+                <input className="search-field" type="search" aria-label="Search dishes or ingredients" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes or ingredients" />
+                <div className="chip-row" role="group" aria-label="Kind of dish">
                   {(["all", "main", "base", "side", "breakfast", "complete"] as const).map((type) => (
-                    <button key={type} className={typeFilter === type ? "selected" : ""} onClick={() => setTypeFilter(type)}>{type === "all" ? "all" : TYPE_LABELS[type]}</button>
+                    <button key={type} aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)}>{type === "all" ? "all" : TYPE_LABELS[type]}</button>
                   ))}
                 </div>
-              </div>
-              <div className="dish-grid">
-                {filteredDishes.map((dish, index) => (
-                  <button className={`recipe-card type-${dish.type}`} style={{ "--tilt": `${[-1.2, .8, -.4, 1.1][index % 4]}deg` } as React.CSSProperties} key={dish.id} onClick={() => setSelectedDish(dish)}>
-                    <span className="card-type">{TYPE_LABELS[dish.type]}</span>
-                    <strong>{dish.name}</strong>
-                    <span className="card-family">{dish.families.join(" · ")}</span>
-                    <span className="card-footer">makes {dish.servings} {dish.servings === 1 ? "meal" : "meals"}<b>→</b></span>
-                  </button>
-                ))}
-                {!dishes.length ? (
-                  <div className="empty-kitchen"><p>Your kitchen is empty—add a dish you cook, or pick one from the recipe ideas.</p><button onClick={() => openAddDish()}>＋ add a dish</button></div>
-                ) : !filteredDishes.length && (
-                  <div className="empty-kitchen"><p>No cards match that search.</p><button onClick={() => { setQuery(""); setTypeFilter("all"); }}>clear filters</button></div>
-                )}
-              </div>
-            </section>
+              </>
+            )}
+            <div className="dish-grid">
+              {filteredDishes.map((dish) => (
+                <button className="recipe-card" key={dish.id} onClick={() => setSelectedDish(dish)}>
+                  <span className={`card-picture type-${dish.type}`}><DishPicture dish={dish} size="medium" /></span>
+                  <strong>{dish.name}</strong>
+                  <span className="card-note">{TYPE_LABELS[dish.type]}, makes {dish.servings}</span>
+                </button>
+              ))}
+            </div>
+            {!dishes.length ? (
+              <div className="empty-state"><i className="cat" /><h2>Nothing in here yet.</h2><p>Add a dish you already cook, or pick one from the recipe ideas.</p></div>
+            ) : !filteredDishes.length && (
+              <div className="empty-state"><h2>No dish like that.</h2><button className="button is-quiet" onClick={() => { setQuery(""); setTypeFilter("all"); }}>Show all dishes</button></div>
+            )}
           </>
         )}
 
         {view === "grocery" && (
           <>
-            <header className="page-header grocery-header">
+            <header className="screen-header">
               <div>
-                <p className="eyebrow" suppressHydrationWarning>{calendarWeek.label}</p>
                 <h1>Grocery list</h1>
-                <p className="subtitle">Combined, sorted, and ready for the shops.</p>
-              </div>
-              <div className="grocery-progress">
-                <span>{boughtCount} of {toBuy.length}</span>
-                <div><i style={{ width: `${Math.min(100, (boughtCount / Math.max(toBuy.length, 1)) * 100)}%` }} /></div>
+                <p suppressHydrationWarning>{calendarWeek.label}</p>
               </div>
             </header>
-            <div className="grocery-layout">
-              <section className="grocery-paper">
-                <div className="paper-holes" aria-hidden="true">••••••••••••</div>
-                <div className="grocery-summary">
-                  <p><strong>{toBuy.length}</strong> things to pick up</p>
-                  <button onClick={() => setShowPantry(!showPantry)}>{hiddenItems.length} pantry {hiddenItems.length === 1 ? "item" : "items"} hidden {showPantry ? "↑" : "↓"}</button>
+            {!groceryItems.length ? (
+              <div className="empty-state"><i className="cat" /><h2>Nothing to shop for yet.</h2><p>Mix a week and everything you need will be listed here.</p><button className="button" onClick={() => setView("week")}>Go to this week</button></div>
+            ) : (
+              <>
+                <div className="grocery-progress">
+                  <div className="swim-lane" style={{ "--done": bought } as React.CSSProperties} aria-hidden="true"><i className="trout" /></div>
+                  <p>{boughtCount === toBuy.length ? "All done. Time to cook!" : `${boughtCount} of ${toBuy.length} in the basket`}</p>
                 </div>
-                {showPantry && (
-                  <div className="pantry-tray">
-                    <p>Already in your pantry</p>
-                    {hiddenItems.length ? hiddenItems.map((item) => (
-                      <button key={item.key} onClick={() => set("pantryItems", (items) => items.filter((key) => key !== item.key))}>{item.name} <span>put back ＋</span></button>
-                    )) : <span>Nothing marked yet.</span>}
-                  </div>
-                )}
                 <div className="grocery-columns">
                   {Object.entries(groceryGroups).map(([aisle, items]) => (
-                    <div className="aisle-group" key={aisle}>
+                    <section className="aisle-group" key={aisle}>
                       <h2>{aisle}</h2>
                       {items.map((item) => {
                         const done = checkedItems.includes(item.key);
                         return (
-                          <div className={`grocery-item ${done ? "done" : ""}`} key={item.key}>
-                            <button className="check-button" onClick={() => set("checkedItems", (current) => done ? current.filter((key) => key !== item.key) : [...current, item.key])} aria-label={`${done ? "Uncheck" : "Check"} ${item.name}`}>{done ? "✓" : ""}</button>
-                            <span className="grocery-name">{item.name}</span>
-                            <span className="grocery-amount">{formatAmount(item)}</span>
-                            <button className="pantry-button" onClick={() => set("pantryItems", (current) => [...current, item.key])} title="I already have this" aria-label={`Mark ${item.name} as already in pantry`}>⌂</button>
+                          <div className={`grocery-item ${done ? "is-done" : ""}`} key={item.key}>
+                            <button className="check-button" aria-pressed={done} onClick={() => set("checkedItems", (current) => done ? current.filter((key) => key !== item.key) : [...current, item.key])}>
+                              <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path className="check-ring" d="M14 2.500c7 0 11.500 5 11.500 11.500S21 25.500 14 25.500 2.500 21 2.500 14 7 2.500 14 2.500Z" />{done && <path className="check-tick" d="m8 14.500 4.500 4.500L20.500 9.500" />}</svg>
+                              <span>{item.name}</span>
+                              <span className="grocery-amount">{formatAmount(item)}</span>
+                            </button>
+                            <button className="pantry-button" onClick={() => set("pantryItems", (current) => [...current, item.key])} aria-label={`I have ${item.name} at home`}>have it</button>
                           </div>
                         );
                       })}
-                    </div>
+                    </section>
                   ))}
-                  {!groceryItems.length && <div className="section-empty"><h2>Nothing to shop for yet.</h2><p>Build a weekly menu and its ingredients will gather here automatically.</p><button onClick={() => setView("kitchen")}>go to my kitchen →</button></div>}
                 </div>
-              </section>
-              <aside className="grocery-art">
-                <div className="art-card blueberries"><span>market day</span></div>
-                <p>Tip: tap the little house beside anything you already have. I’ll tuck it away from your list.</p>
-              </aside>
-            </div>
+                <div className="pantry-tray">
+                  <button className="text-button" aria-expanded={showPantry} onClick={() => setShowPantry(!showPantry)}>{showPantry ? "Hide" : "Show"} what you have at home ({hiddenItems.length})</button>
+                  {showPantry && (hiddenItems.length
+                    ? <ul>{hiddenItems.map((item) => <li key={item.key}>{item.name}<button className="text-button" aria-label={`Put ${item.name} back on the list`} onClick={() => set("pantryItems", (items) => items.filter((key) => key !== item.key))}>Put back</button></li>)}</ul>
+                    : <p>Press “have it” beside anything you don’t need to buy, and it moves here.</p>)}
+                </div>
+              </>
+            )}
           </>
         )}
 
         {view === "leftovers" && (
           <>
-            <header className="page-header leftovers-header">
+            <header className="screen-header">
               <div>
-                <p className="eyebrow">COOK ONCE, EAT HAPPILY</p>
-                <h1>Leftover map</h1>
-                <p className="subtitle">Every batch gets eaten within the next three or four days.</p>
+                <h1>Leftovers</h1>
+                <p>Cook once, eat it again in the next few days.</p>
               </div>
             </header>
-            <div className="leftover-layout">
-              <section className="leftover-board">
-                <h2>This week’s batches</h2>
-                <div className="batch-list">
-                  {leftoverBatches.map((batch, index) => (
-                    <article className={`batch-card type-${batch.dish.type}`} key={`${batch.dish.id}-${index}`}>
-                      <div className="batch-icon">{batch.dish.symbol}</div>
-                      <div>
-                        <span>{TYPE_LABELS[batch.dish.type]}</span>
-                        <h3>{batch.dish.name}</h3>
-                        <div className="use-path">
-                          {batch.uses.map((use, useIndex) => (
-                            <span key={`${use.day}-${use.time}`}>{useIndex === 0 ? "cook" : "eat"} <b>{use.day}</b> · {use.time}</span>
-                          ))}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                  {!leftoverBatches.length && <div className="section-empty"><h3>No leftover batches yet.</h3><p>Once your menu reuses a cooked dish, its path will appear here.</p><button onClick={() => setView("kitchen")}>add dishes →</button></div>}
-                </div>
-              </section>
-              <aside className="cat-note">
-                <div className="cat-picture" />
-                <h2>No forgotten containers.</h2>
-                <p>Your generated menu keeps every repeat close to its cooking day.</p>
-                <button onClick={() => setView("week")}>back to my week →</button>
-              </aside>
-            </div>
+            {!leftoverBatches.length ? (
+              <div className="empty-state"><i className="cat" /><h2>No leftovers yet.</h2><p>When your week eats a dish twice, you will see the days here.</p><button className="button" onClick={() => setView("week")}>Go to this week</button></div>
+            ) : (
+              <ul className="batch-list">
+                {leftoverBatches.map(({ dish, uses: [cooked, ...eaten] }, index) => (
+                  <li key={`${dish.id}-${index}`}>
+                    <span className={`card-picture type-${dish.type}`}><DishPicture dish={dish} size="medium" /></span>
+                    <div>
+                      <h2>{dish.name}</h2>
+                      <p><b>Cook {cooked.day} {cooked.time}</b></p>
+                      <p>Eat again {eaten.map((use) => `${use.day} ${use.time}`).join(", ")}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </section>
@@ -475,22 +449,20 @@ export default function Home() {
       {selectedDish && (
         <div className="modal-backdrop">
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close dish details" onClick={() => setSelectedDish(null)} />
-          <section ref={dishDialog} className={`dish-detail type-${selectedDish.type}`} role="dialog" aria-modal="true" aria-label={selectedDish.name}>
+          <section ref={dishDialog} className="dish-detail" role="dialog" aria-modal="true" aria-label={selectedDish.name}>
             <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close">×</button>
-            {selectedDish.image
-              // eslint-disable-next-line @next/next/no-img-element -- the photo already comes in the size we need
-              ? <img className="detail-photo" src={`${selectedDish.image}/medium`} alt="" />
-              : <span className="detail-symbol">{selectedDish.symbol}</span>}
-            <p className="eyebrow">{TYPE_LABELS[selectedDish.type]}</p>
+            <span className={`detail-picture type-${selectedDish.type}`}><DishPicture dish={selectedDish} size="medium" /></span>
             <h2>{selectedDish.name}</h2>
-            <div className="detail-meta"><span>makes {selectedDish.servings} meals</span><span>{selectedDish.families.join(" · ")}</span></div>
+            <p>{selectedDish.families.join(", ")} {TYPE_LABELS[selectedDish.type]}, makes {selectedDish.servings} {selectedDish.servings === 1 ? "meal" : "meals"}</p>
             <h3>Ingredients</h3>
             <ul>{selectedDish.ingredients.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.name}</span><b>{formatAmount(item)}</b></li>)}</ul>
-            {selectedDish.recipe && <><h3>Little recipe note</h3><p className="recipe-note">{selectedDish.recipe}</p></>}
-            {selectedDish.link && <a className="recipe-link" href={selectedDish.link} target="_blank" rel="noreferrer">{selectedDish.source ? `cooking steps on ${selectedDish.source}` : "open recipe link"} ↗</a>}
+            {selectedDish.recipe && <><h3>Note</h3><p className="recipe-note">{selectedDish.recipe}</p></>}
+            {selectedDish.link && <a className="recipe-link" href={selectedDish.link} target="_blank" rel="noreferrer">{selectedDish.source ? `Cooking steps on ${selectedDish.source}` : "Open the recipe"}</a>}
             {selectedDish.source && <p className="detail-credit">Recipe and photo: {selectedDish.source}. It does not say how many meals it makes, so {selectedDish.servings} is a guess you can edit.</p>}
-            <button className="delete-dish" onClick={() => openEditDish(selectedDish)}>edit</button>
-            <button className="delete-dish" onClick={() => removeDish(selectedDish)}>remove this card</button>
+            <div className="detail-actions">
+              <button className="button is-quiet" onClick={() => openEditDish(selectedDish)}>Edit</button>
+              <button className="text-button" onClick={() => removeDish(selectedDish)}>Remove from kitchen</button>
+            </div>
           </section>
         </div>
       )}
@@ -500,7 +472,6 @@ export default function Home() {
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close add dish form" onClick={closeAddDish} />
           <form ref={addDishDialog} role="dialog" aria-modal="true" aria-label={editing ? "Edit dish" : "Add a dish"} className="add-dish-modal" onSubmit={submitDish}>
             <button type="button" className="modal-close" onClick={closeAddDish} aria-label="Close">×</button>
-            <p className="eyebrow">{editing ? "YOUR RECIPE CARD" : "A NEW RECIPE CARD"}</p>
             <h2>{editing ? "Edit dish" : "Add a dish"}</h2>
             <div className="form-grid two">
               <label><span>Dish name</span><input required value={newDish.name} onChange={(event) => setNewDish({ ...newDish, name: event.target.value })} placeholder="e.g. lemongrass pork" /></label>
@@ -509,12 +480,12 @@ export default function Home() {
               <label><span>Meals from one batch</span><input type="number" min="1" max="8" required value={newDish.servings} onChange={(event) => setNewDish({ ...newDish, servings: Number(event.target.value) })} /></label>
             </div>
             <div className="ingredient-editor">
-              <div className="editor-heading"><h3>Ingredients</h3><button type="button" onClick={() => setNewDish((current) => ({ ...current, ingredients: [...current.ingredients, blankIngredient()] }))}>＋ add ingredient</button></div>
+              <div className="editor-heading"><h3>Ingredients</h3><button type="button" onClick={() => setNewDish((current) => ({ ...current, ingredients: [...current.ingredients, blankIngredient()] }))} className="text-button">Add another</button></div>
               {newDish.ingredients.map((ingredient, index) => (
                 <div className="ingredient-row" key={index}>
-                  <input aria-label="Ingredient name" required value={ingredient.name} onChange={(event) => updateIngredient(index, "name", event.target.value)} placeholder="ingredient" />
+                  <input aria-label="Ingredient name" required value={ingredient.name} onChange={(event) => updateIngredient(index, "name", event.target.value)} placeholder="Ingredient" />
                   <input aria-label="Amount" type="number" min="0" step="any" required value={ingredient.amount} onChange={(event) => updateIngredient(index, "amount", event.target.value)} />
-                  <input aria-label="Unit" value={ingredient.unit} onChange={(event) => updateIngredient(index, "unit", event.target.value)} placeholder="unit" />
+                  <input aria-label="Unit" value={ingredient.unit} onChange={(event) => updateIngredient(index, "unit", event.target.value)} placeholder="Unit" />
                   <select aria-label="Aisle" value={ingredient.aisle} onChange={(event) => updateIngredient(index, "aisle", event.target.value)}>
                     {["Produce", "Meat & seafood", "Dairy & eggs", "Pantry", "Bakery", "Frozen", "Other"].map((aisle) => <option key={aisle}>{aisle}</option>)}
                   </select>
@@ -526,7 +497,7 @@ export default function Home() {
               <label><span>Recipe note <i>optional</i></span><textarea value={newDish.recipe} onChange={(event) => setNewDish({ ...newDish, recipe: event.target.value })} placeholder="A few steps or reminders..." /></label>
               <label><span>Recipe link <i>optional</i></span><input type="url" value={newDish.link} onChange={(event) => setNewDish({ ...newDish, link: event.target.value })} placeholder="https://..." /></label>
             </div>
-            <button className="primary-button form-submit" type="submit">{editing ? "save changes" : "pin it in my kitchen ✦"}</button>
+            <button className="button form-submit" type="submit">{editing ? "Save changes" : "Put it in my kitchen"}</button>
           </form>
         </div>
       )}
@@ -536,9 +507,9 @@ export default function Home() {
           <section ref={conflictDialog} className="dish-detail week-choice" role="dialog" aria-modal="true" aria-label="Two versions of your kitchen">
             <h2>Two versions of your kitchen</h2>
             <p>This device has {conflict.device.dishes.length} dishes. The one saved online has {conflict.saved.dishes.length}. They were changed separately, so please choose.</p>
-            <button className="week-action" onClick={() => resolveConflict("both")}>Keep the dishes from both</button>
-            <button className="week-action quiet" onClick={() => resolveConflict("saved")}>Use the online one</button>
-            <button className="week-action quiet" onClick={() => resolveConflict("device")}>Use this device’s</button>
+            <button className="button" onClick={() => resolveConflict("both")}>Keep the dishes from both</button>
+            <button className="button is-quiet" onClick={() => resolveConflict("saved")}>Use the online one</button>
+            <button className="button is-quiet" onClick={() => resolveConflict("device")}>Use this device’s</button>
           </section>
         </div>
       )}
@@ -546,7 +517,7 @@ export default function Home() {
       {status === "offline" && opened && !dishes.length && (
         <div className="offline-notice" role="alert">
           <p>Your saved kitchen could not be opened just now. Nothing has been changed.</p>
-          <button className="week-action" onClick={() => void retry()}>Try again</button>
+          <button className="button" onClick={() => void retry()}>Try again</button>
         </div>
       )}
 

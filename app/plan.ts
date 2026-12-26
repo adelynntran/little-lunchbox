@@ -74,7 +74,7 @@ export function getCalendarWeek(referenceDate: Date) {
   });
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
-  const monthName = (date: Date) => date.toLocaleDateString("en-US", { month: "long" }).toUpperCase();
+  const monthName = (date: Date) => date.toLocaleDateString("en-US", { month: "long" });
   const label = start.getMonth() === end.getMonth()
     ? `${monthName(start)} ${start.getDate()}—${end.getDate()}`
     : `${monthName(start)} ${start.getDate()}—${monthName(end)} ${end.getDate()}`;

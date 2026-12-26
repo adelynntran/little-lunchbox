@@ -9,7 +9,7 @@ function currentWeekLabel(referenceDate = new Date()) {
   start.setDate(start.getDate() - (start.getDay() === 0 ? 6 : start.getDay() - 1));
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
-  const monthName = (date) => date.toLocaleDateString("en-US", { month: "long" }).toUpperCase();
+  const monthName = (date) => date.toLocaleDateString("en-US", { month: "long" });
   return start.getMonth() === end.getMonth()
     ? `${monthName(start)} ${start.getDate()}—${end.getDate()}`
     : `${monthName(start)} ${start.getDate()}—${monthName(end)} ${end.getDate()}`;
