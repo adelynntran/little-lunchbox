@@ -37,6 +37,12 @@ function writeDevice(kitchen: KitchenState) {
 const readNote = () => readJson<SyncNote>(NOTE_KEY);
 const writeNote = (note: SyncNote) => localStorage.setItem(NOTE_KEY, JSON.stringify(note));
 
+/** True while this browser holds changes that have not reached the saved kitchen. */
+export function hasUnsavedChanges() {
+  const note = readNote();
+  return note ? note.dirty : !!readDevice()?.dishes.length;
+}
+
 export type KitchenConflict = { device: KitchenState; saved: KitchenState };
 
 /**
@@ -49,6 +55,7 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
   const [opened, setOpened] = useState(false);
   const [status, setStatus] = useState<SyncStatus>("loading");
   const [conflict, setConflict] = useState<KitchenConflict | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
 
   const current = useRef<KitchenState | null>(null);
   const online = useRef<{ account: string; revision: number } | null>(null);
@@ -62,8 +69,8 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
     setOpened(true);
   }, []);
 
-  /** Sends the kitchen on screen. Returns "stale" when the online copy is newer. */
-  const send = useCallback(async (): Promise<"done" | "stale"> => {
+  /** Sends the kitchen on screen. "stale" means the online copy is newer, "signin" that the login ran out. */
+  const send = useCallback(async (): Promise<"done" | "stale" | "signin"> => {
     while (online.current && current.current) {
       const sent = current.current;
       setStatus("saving");
@@ -75,6 +82,7 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
         body: JSON.stringify({ ...sent, baseRevision: online.current.revision }),
       });
       if (response.status === 409) return "stale";
+      if (response.type === "opaqueredirect") return "signin";
       if (!response.ok) throw new Error("Could not save");
       const { revision } = await response.json() as { revision: number };
       online.current = { ...online.current, revision };
@@ -113,6 +121,7 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
         if (!response.ok) throw new Error("Could not open the saved kitchen");
 
         const saved = await response.json() as SavedKitchen;
+        setEmail(saved.email ?? null);
         const note = readNote();
         const device = readDevice();
         if (note && note.account !== saved.account && note.dirty && device) {
@@ -131,7 +140,7 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
         if (choice === "device" && device) {
           if (!current.current) show(tidyRef.current(device));
           writeNote({ ...online.current, dirty: true });
-          if (await send() === "stale") waiting.current = true;
+          if (await send() !== "done") waiting.current = true;
         } else {
           const next = tidyRef.current(saved.state ?? emptyKitchen());
           const tidied = !!saved.state && next !== saved.state;
@@ -209,5 +218,5 @@ export function useKitchen(tidy: (kitchen: KitchenState) => KitchenState) {
     return () => window.clearTimeout(timer);
   }, [kitchen, opened, sync]);
 
-  return { kitchen, update, opened, status, conflict, resolveConflict, retry: sync };
+  return { kitchen, update, opened, status, email, conflict, resolveConflict, retry: sync };
 }

@@ -2,7 +2,7 @@ import type { KitchenState } from "./plan";
 
 /** What this browser remembers about its copy of the kitchen. */
 export type SyncNote = { account: string; revision: number; dirty: boolean };
-export type SavedKitchen = { account: string; revision: number; state: KitchenState | null };
+export type SavedKitchen = { account: string; email?: string; revision: number; state: KitchenState | null };
 export type LoadChoice = "saved" | "device" | "ask";
 
 const sameKitchen = (a: KitchenState, b: KitchenState) =>

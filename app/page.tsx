@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AccountSpot, SignInAgain } from "./account";
 import { DishFrame, Visitors } from "./doodles";
 import {
   carryFridge, countMealsOver, getFridge, keepFoodOf, MEAL_OVER_AT, sayNotCooked, sayNotEaten, takeFromFreezer, takePortion,
@@ -12,8 +13,9 @@ import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
   type Dish, type DishType, type Ingredient, type KitchenState, type MealSlot, type MealTime, type View, type WeekPlan,
 } from "./plan";
+import { AddFromCode, DishFacts, ShareDish } from "./sharing";
 import { useDialog } from "./use-dialog";
-import { useKitchen } from "./use-kitchen";
+import { hasUnsavedChanges, useKitchen } from "./use-kitchen";
 import { WeekScreen, type WeekView } from "./week-screen";
 
 const LEGACY_STARTER_DISH_IDS = new Set([
@@ -51,12 +53,14 @@ export default function Home() {
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [view, setView] = useState<View>("week");
   const [weekView, setWeekView] = useState<WeekView>("today");
-  const { kitchen, update, opened, status, conflict, resolveConflict, retry } = useKitchen(removeLegacyStarterData);
+  const { kitchen, update, opened, status, email, conflict, resolveConflict, retry } = useKitchen(removeLegacyStarterData);
   const { dishes, pantryItems, checkedItems, seed } = kitchen;
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | DishType>("all");
   const [selectedDish, setSelectedDish] = useState<Dish | null>(null);
   const [showAddDish, setShowAddDish] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+  const [signInLater, setSignInLater] = useState(false);
   const [showPantry, setShowPantry] = useState(false);
   const [toast, setToast] = useState("");
   const [undo, setUndo] = useState<{ run: () => void } | null>(null);
@@ -240,6 +244,23 @@ export default function Home() {
     notify(`${dish.name} is in your kitchen.`, () => set("dishes", (current) => current.filter(({ id }) => id !== dish.id)));
   }
 
+  /** A friend's dish becomes a copy of its own, and never replaces one that is already here. */
+  function addSharedDish(dish: Dish) {
+    const free = dish.id && !dishes.some(({ id }) => id === dish.id);
+    addDish({ ...dish, id: free ? dish.id : makeId("shared") });
+    setShowCode(false);
+  }
+
+  async function signOut() {
+    await retry();
+    if (hasUnsavedChanges()) {
+      notify("Your last changes are not saved online yet. Try again in a moment.");
+      return;
+    }
+    // Cloudflare's own address for signing out. It only exists online, where Cloudflare stands in front of the app.
+    window.location.assign("/cdn-cgi/access/logout");
+  }
+
   function openAddDish(type: DishType = "main") {
     setNewDish({ ...blankDish(), type });
     setShowAddDish(true);
@@ -308,7 +329,7 @@ export default function Home() {
     synced: "Saved across devices",
     local: "Saved on this device",
     offline: "Offline, saved on this device",
-    signin: "Reload the page to sign in again",
+    signin: "Signed out, saved on this device",
   }[status];
   const activeTab = view === "ideas" ? "kitchen" : view;
   const calendarWeek = getCalendarWeek(calendarDate);
@@ -330,7 +351,7 @@ export default function Home() {
             </button>
           ))}
         </nav>
-        <p className={`sync-status status-${status}`}>{savedMessage}</p>
+        <AccountSpot email={email} signedOut={status === "signin"} savedMessage={savedMessage} onSignOut={() => void signOut()} className="in-sidebar" />
       </aside>
 
       <section className="content">
@@ -345,7 +366,6 @@ export default function Home() {
             view={weekView}
             onChangeView={setWeekView}
             onBrowseIdeas={() => setView("ideas")}
-            savedMessage={savedMessage}
             onOpenDish={setSelectedDish}
             onSwapMeal={regenerateMeal}
             onNewWeek={regenerateWeek}
@@ -367,6 +387,7 @@ export default function Home() {
               <div className="kitchen-actions">
                 <button className="button" onClick={() => openAddDish()}>Add a dish</button>
                 <button className="button is-quiet" onClick={() => setView("ideas")}>Browse recipe ideas</button>
+                <button className="text-button" onClick={() => { notify(""); setShowCode(true); }}>Add from a code</button>
               </div>
             </header>
             {!!dishes.length && (
@@ -454,6 +475,7 @@ export default function Home() {
             onOpenWeek={() => setView("week")}
           />
         )}
+        <AccountSpot email={email} signedOut={status === "signin"} savedMessage={savedMessage} onSignOut={() => void signOut()} className="on-page" />
       </section>
 
       {selectedDish && (
@@ -461,14 +483,8 @@ export default function Home() {
           <button type="button" className="modal-backdrop-dismiss" aria-label="Close dish details" onClick={() => setSelectedDish(null)} />
           <section ref={dishDialog} className="dish-detail" role="dialog" aria-modal="true" aria-label={selectedDish.name}>
             <button className="modal-close" onClick={() => setSelectedDish(null)} aria-label="Close" />
-            <DishFrame dish={selectedDish} className="detail-picture" />
-            <h2>{selectedDish.name}</h2>
-            <p>{selectedDish.families.join(", ")} {TYPE_LABELS[selectedDish.type]}, makes {selectedDish.servings} {selectedDish.servings === 1 ? "meal" : "meals"}</p>
-            <h3>Ingredients</h3>
-            <ul>{selectedDish.ingredients.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.name}</span><b>{formatAmount(item)}</b></li>)}</ul>
-            {selectedDish.recipe && <><h3>Note</h3><p className="recipe-note">{selectedDish.recipe}</p></>}
-            {selectedDish.link && <a className="recipe-link" href={selectedDish.link} target="_blank" rel="noreferrer">{selectedDish.source ? `Cooking steps on ${selectedDish.source}` : "Open the recipe"}</a>}
-            {selectedDish.source && <p className="detail-credit">Recipe and photo: {selectedDish.source}. It does not say how many meals it makes, so {selectedDish.servings} is a guess you can edit.</p>}
+            <DishFacts dish={selectedDish} />
+            <ShareDish key={selectedDish.id} dish={selectedDish} />
             <div className="detail-actions">
               <button className="button is-quiet" onClick={() => openEditDish(selectedDish)}>Edit</button>
               <button className="text-button" onClick={() => removeDish(selectedDish)}>Remove from kitchen</button>
@@ -510,6 +526,13 @@ export default function Home() {
             <button className="button form-submit" type="submit">{editing ? "Save changes" : "Put it in my kitchen"}</button>
           </form>
         </div>
+      )}
+
+      {showCode && <AddFromCode dishes={dishes} onAdd={addSharedDish} onClose={() => setShowCode(false)} />}
+
+      {/* Waits for an open window to close, so nothing half typed is lost. */}
+      {status === "signin" && !signInLater && !showAddDish && !selectedDish && !showCode && (
+        <SignInAgain unsaved={hasUnsavedChanges()} onLater={() => setSignInLater(true)} />
       )}
 
       {conflict && (

@@ -15,6 +15,13 @@
       "when": 1798267879580,
       "tag": "0001_kitchen_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798272618656,
+      "tag": "0002_share_by_code",
+      "breakpoints": true
     }
   ]
 }

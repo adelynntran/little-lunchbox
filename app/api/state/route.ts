@@ -1,3 +1,5 @@
+import { getOwner, unauthorized } from "../owner";
+
 type StoredState = {
   dishes: unknown[];
   plan: Record<string, unknown[]>;
@@ -51,17 +53,6 @@ async function accountId(owner: string) {
   return [...new Uint8Array(digest).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function getOwner(request: Request) {
-  return request.headers.get("x-little-lunchbox-owner")?.trim().toLowerCase() || null;
-}
-
-function unauthorized() {
-  return Response.json(
-    { error: "Sign in through Cloudflare Access to synchronize Little Lunchbox." },
-    { status: 401 },
-  );
-}
-
 function isStoredState(value: unknown): value is StoredState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<StoredState>;
@@ -97,10 +88,11 @@ export async function GET(request: Request) {
       .first<StateRow>();
 
     const account = await accountId(owner);
-    if (!row) return Response.json({ account, revision: 0, state: null });
+    if (!row) return Response.json({ account, email: owner, revision: 0, state: null });
 
     return Response.json({
       account,
+      email: owner,
       state: {
         dishes: JSON.parse(row.dishes_json),
         plan: JSON.parse(row.plan_json),

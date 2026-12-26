@@ -18,7 +18,6 @@ type WeekScreenProps = {
   /** Planned leftovers that are already gone, as "dinner-5". */
   short: Set<string>;
   opening: boolean;
-  savedMessage: string;
   onOpenDish: (dish: Dish) => void;
   onSwapMeal: (time: MealTime, dayIndex: number) => void;
   onNewWeek: () => void;
@@ -26,7 +25,7 @@ type WeekScreenProps = {
 };
 
 export function WeekScreen({
-  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, short, opening, savedMessage, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
+  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, short, opening, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
 }: WeekScreenProps) {
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
@@ -224,7 +223,6 @@ export function WeekScreen({
           </section>
         </div>
       )}
-      <p className="week-saved">{savedMessage}</p>
     </div>
   );
 }

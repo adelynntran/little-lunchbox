@@ -21,3 +21,15 @@ export const appStateBackup = sqliteTable("app_state_backup", {
   seed: integer("seed").notNull(),
   revision: integer("revision").notNull(),
 }, (table) => [primaryKey({ columns: [table.owner, table.day] })]);
+
+export const sharedDish = sqliteTable("shared_dish", {
+  code: text("code").primaryKey().notNull(),
+  dishJson: text("dish_json").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+export const shareTries = sqliteTable("share_tries", {
+  owner: text("owner").primaryKey().notNull(),
+  hour: integer("hour").notNull(),
+  tries: integer("tries").notNull(),
+});
