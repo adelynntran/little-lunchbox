@@ -1,7 +1,7 @@
 export type DishType = "main" | "base" | "side" | "breakfast" | "complete";
 export type MealTime = "breakfast" | "lunch" | "dinner";
-export type View = "week" | "kitchen" | "grocery" | "leftovers";
-export type SyncStatus = "loading" | "saving" | "synced" | "local" | "offline";
+export type View = "week" | "kitchen" | "ideas" | "grocery" | "leftovers";
+export type SyncStatus = "loading" | "saving" | "synced" | "local" | "offline" | "signin";
 
 export type Ingredient = {
   name: string;
@@ -20,6 +20,8 @@ export type Dish = {
   recipe?: string;
   link?: string;
   symbol: string;
+  image?: string;
+  source?: string;
 };
 
 export type Meal = {
@@ -30,7 +32,8 @@ export type Meal = {
   cookedAt?: string;
 };
 
-export type WeekPlan = Record<MealTime, Meal[]>;
+/** weekOf is the Monday the menu was mixed for. Menus saved before it existed have none. */
+export type WeekPlan = Record<MealTime, Meal[]> & { weekOf?: string };
 
 export type KitchenState = {
   dishes: Dish[];
@@ -52,6 +55,12 @@ export const WEEKDAYS = [
 
 function localDateKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+/** The Monday of a date's week, such as "2026-12-21". */
+export function getWeekOf(date: Date) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
+  return [monday.getFullYear(), monday.getMonth() + 1, monday.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 }
 
 export function getCalendarWeek(referenceDate: Date) {
@@ -99,11 +108,21 @@ export function compatible(a: Dish, b: Dish) {
   return a.families.some((family) => b.families.includes(family) || b.families.includes("Neutral"));
 }
 
-export function buildWeek(dishes: Dish[], seed = 0): WeekPlan {
+/** A main brings a base and a side with it. A complete meal, such as pho, stands alone. */
+export function composeMeal(lead: Dish, dishes: Dish[], turn = 0): Dish[] {
+  if (lead.type === "complete") return [lead];
+  const pick = (type: DishType, index: number) => {
+    const matches = dishes.filter((dish) => dish.type === type && compatible(lead, dish));
+    return matches[index % Math.max(matches.length, 1)];
+  };
+  return [lead, pick("base", turn), pick("side", turn)].filter(Boolean);
+}
+
+export const isLead = (dish: Dish) => dish.type === "main" || dish.type === "complete";
+
+export function buildWeek(dishes: Dish[], seed = 0, weekOf?: string): WeekPlan {
   const breakfasts = rotate(dishes.filter((dish) => dish.type === "breakfast"), seed);
-  const mains = rotate(dishes.filter((dish) => dish.type === "main"), seed);
-  const bases = dishes.filter((dish) => dish.type === "base");
-  const sides = dishes.filter((dish) => dish.type === "side");
+  const mains = rotate(dishes.filter(isLead), seed);
 
   const breakfast: Meal[] = WEEKDAYS.map((_, dayIndex) => {
     const dish = breakfasts[dayIndex % Math.max(breakfasts.length, 1)];
@@ -120,11 +139,7 @@ export function buildWeek(dishes: Dish[], seed = 0): WeekPlan {
   let block = 0;
   while (slot < 14 && mains.length) {
     const main = mains[block % mains.length];
-    const matchingBases = bases.filter((dish) => compatible(main, dish));
-    const matchingSides = sides.filter((dish) => compatible(main, dish));
-    const base = matchingBases[(block + seed) % Math.max(matchingBases.length, 1)];
-    const side = matchingSides[(block * 2 + seed) % Math.max(matchingSides.length, 1)];
-    const components = [main, base, side].filter(Boolean) as Dish[];
+    const components = composeMeal(main, dishes, block + seed);
     const uses = Math.min(Math.max(main.servings, 2), 3, 14 - slot);
     const batchIds = Object.fromEntries(components.map((dish) => [dish.id, `batch-${seed}-${block}-${dish.id}`]));
 
@@ -146,6 +161,7 @@ export function buildWeek(dishes: Dish[], seed = 0): WeekPlan {
   }
 
   return {
+    ...(weekOf && { weekOf }),
     breakfast,
     lunch: WEEKDAYS.map((_, index) => savory[index * 2]),
     dinner: WEEKDAYS.map((_, index) => savory[index * 2 + 1]),
@@ -191,4 +207,15 @@ export function describeSlots(slots: MealSlot[]) {
   return slots
     .map(({ dayIndex, time }, index) => slots[index - 1]?.dayIndex === dayIndex ? time : `${WEEKDAYS[dayIndex].short} ${time}`)
     .join(" and ");
+}
+
+const FRACTION_SIGNS: [number, string][] = [[1 / 8, "⅛"], [1 / 4, "¼"], [1 / 3, "⅓"], [1 / 2, "½"], [2 / 3, "⅔"], [3 / 4, "¾"]];
+
+/** "1½ cup", or only the words when a recipe gives no number ("some"). */
+export function formatAmount({ amount, unit }: Pick<Ingredient, "amount" | "unit">) {
+  if (!amount) return unit;
+  const whole = Math.floor(amount + 0.01);
+  const sign = FRACTION_SIGNS.find(([value]) => Math.abs(amount - whole - value) < 0.02)?.[1];
+  const number = Math.abs(amount - whole) < 0.02 ? String(whole) : sign ? `${whole || ""}${sign}` : amount.toFixed(1);
+  return `${number} ${unit}`.trim();
 }
