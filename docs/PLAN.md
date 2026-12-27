@@ -34,6 +34,10 @@
 **Login, the part inside the app, built and tested on this Mac, not live.** The signed-in address with "Sign out" sits under the side menu, and at the bottom of each screen on a phone. When a sign-in ends, a card asks to sign in again and says whether the last changes are saved. It waits until an open form is closed.
 - The page before sign-in belongs to Cloudflare. Its free plan allows a name, a logo, colours and a short text. A fully painted login or "not on the guest list" page needs [their paid plan](https://developers.cloudflare.com/cloudflare-one/reusable-components/custom-pages/access-custom-pages/).
 
+**Home screen app, built on this Mac, not live.** It is the same website with its own icon, opened full screen. "Put it on your home screen" at the bottom of each phone screen shows the steps. App stores were left out: Apple costs $99 a year and Google $25 once.
+- Still to test on a real iPhone and Android phone once it is online: signing in from the icon, the icon itself, and signing out. Cloudflare guards the icon and app file too, so a phone may show a plain icon. If so, those files can be made public, after a yes.
+- It needs internet to open. Opening without internet would be a separate job.
+
 **Still to do:** check Cloudflare's login note, turn on Google sign-in with [these steps](GOOGLE-SIGN-IN.md), "paste a link", tidy up.
 
 **Good to know:** the new version adds three tables to the live database by itself: one for the daily copies, and two for sharing. It changes nothing in the existing one.

@@ -8,6 +8,7 @@ import {
   type FoodAction, type FridgeFood,
 } from "./fridge";
 import { FridgeScreen } from "./fridge-screen";
+import { HomeScreenGuide } from "./home-screen";
 import { IdeasScreen } from "./ideas-screen";
 import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
@@ -59,6 +60,7 @@ export default function Home() {
   const [typeFilter, setTypeFilter] = useState<"all" | DishType>("all");
   const [selectedDish, setSelectedDish] = useState<Dish | null>(null);
   const [showAddDish, setShowAddDish] = useState(false);
+  const [showHomeGuide, setShowHomeGuide] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [signInLater, setSignInLater] = useState(false);
   const [showPantry, setShowPantry] = useState(false);
@@ -477,6 +479,7 @@ export default function Home() {
           />
         )}
         <AccountSpot email={email} signedOut={status === "signin"} savedMessage={savedMessage} onSignOut={() => void signOut()} className="on-page" />
+        <button className="text-button home-offer" onClick={() => setShowHomeGuide(true)}>Put it on your home screen</button>
       </section>
 
       {selectedDish && (
@@ -530,10 +533,12 @@ export default function Home() {
         </div>
       )}
 
+      {showHomeGuide && <HomeScreenGuide onClose={() => setShowHomeGuide(false)} />}
+
       {showCode && <AddFromCode dishes={dishes} onAdd={addSharedDish} onWrite={() => { setShowCode(false); setShowAddDish(true); }} onClose={() => { setShowCode(false); closeAddDish(); }} />}
 
       {/* Waits for an open window to close, so nothing half typed is lost. */}
-      {status === "signin" && !signInLater && !showAddDish && !selectedDish && !showCode && (
+      {status === "signin" && !signInLater && !showAddDish && !selectedDish && !showCode && !showHomeGuide && (
         <SignInAgain unsaved={hasUnsavedChanges()} onLater={() => setSignInLater(true)} />
       )}
 
