@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildWeek, describeCooking, describeSlots, getBatchSlots, isCookedFresh, MEAL_TIMES } from "../app/plan.ts";
+import { buildWeek, describeCooking, getBatchSlots, isCookedFresh, MEAL_TIMES } from "../app/plan.ts";
+import { en, vi } from "../app/words.ts";
 
 const dish = (id, type, servings = 2) => ({ id, name: id, type, servings, families: ["Neutral"], ingredients: [], symbol: "" });
 const kitchen = [dish("pork", "main", 3), dish("egg", "main"), dish("rice", "base"), dish("greens", "side"), dish("toast", "breakfast", 1)];
@@ -31,6 +32,7 @@ test("an empty kitchen gives an empty week without failing", () => {
 });
 
 test("a day is named once when a batch covers two of its meals", () => {
-  assert.equal(describeSlots([{ dayIndex: 6, time: "lunch" }, { dayIndex: 6, time: "dinner" }]), "Sun lunch and dinner");
-  assert.equal(describeSlots([{ dayIndex: 5, time: "dinner" }, { dayIndex: 6, time: "lunch" }]), "Sat dinner and Sun lunch");
+  assert.equal(en.slots([{ dayIndex: 6, time: "lunch" }, { dayIndex: 6, time: "dinner" }]), "Sun lunch and dinner");
+  assert.equal(en.slots([{ dayIndex: 5, time: "dinner" }, { dayIndex: 6, time: "lunch" }]), "Sat dinner and Sun lunch");
+  assert.equal(vi.slots([{ dayIndex: 6, time: "lunch" }, { dayIndex: 6, time: "dinner" }]), "trưa và tối CN");
 });

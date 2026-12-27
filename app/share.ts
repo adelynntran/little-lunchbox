@@ -1,4 +1,5 @@
-import { TYPE_LABELS, TYPE_SYMBOLS, type Dish, type DishType, type Ingredient } from "./plan.ts";
+import { TYPE_SYMBOLS, type Dish, type DishType, type Ingredient } from "./plan.ts";
+import { oneLetterEach } from "./words.ts";
 
 export const SHARE_HOURS = 24;
 export const CODE_LENGTH = 6;
@@ -18,7 +19,7 @@ export function makeCode() {
 /** Capitals, spaces and dashes do not matter. */
 export const readCode = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-const text = (value: unknown, longest: number) => typeof value === "string" ? value.trim().slice(0, longest) : "";
+const text = (value: unknown, longest: number) => typeof value === "string" ? oneLetterEach(value).trim().slice(0, longest) : "";
 const isWebLink = (link: string) => /^https?:\/\/[^\s]+$/i.test(link);
 
 /**
@@ -30,7 +31,7 @@ export function toSharedDish(value: unknown): Dish | null {
   const dish = value as Partial<Record<keyof Dish, unknown>>;
   const name = text(dish.name, 120);
   const type = dish.type as DishType;
-  if (!name || !Object.hasOwn(TYPE_LABELS, type) || !Array.isArray(dish.ingredients)) return null;
+  if (!name || !Object.hasOwn(TYPE_SYMBOLS, type) || !Array.isArray(dish.ingredients)) return null;
 
   const ingredients = dish.ingredients.slice(0, 60).flatMap((item: Partial<Ingredient> | null) => {
     const itemName = text(item?.name, 80);

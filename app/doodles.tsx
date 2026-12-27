@@ -4,17 +4,18 @@ import type { Dish, DishType, View } from "./plan";
 type Food = DishType | "fish" | "noodles" | "egg" | "toast" | "cucumber" | "fruit";
 
 /** The first match in the dish's name wins; anything else gets the drawing for its type. */
+const foods = (words: string) => new RegExp(`(?:^|[^\\p{L}])(?:${words})(?![\\p{L}])`, "iu");
 const NAMED_FOODS: [RegExp, Food][] = [
-  [/salmon|fish|tuna|mackerel|sardine|trout|\bcod\b|\bcá\b/i, "fish"],
-  [/noodle|udon|ramen|soba|pasta|spaghetti|linguine|\bpho\b|phở|\bbún\b|\bmì\b/i, "noodles"],
-  [/toast|bread|sandwich|bánh mì/i, "toast"],
-  [/\beggs?\b|omelette|trứng/i, "egg"],
-  [/cucumber|courgette|zucchini/i, "cucumber"],
-  [/banana|yogh?urt|fruit|berry|berries|smoothie/i, "fruit"],
+  [foods("toast|bread|sandwich(?:es)?|bánh mì"), "toast"],
+  [foods("salmon|\\p{L}*fish|tuna|mackerels?|sardines?|trout|cod|cá"), "fish"],
+  [foods("noodles?|udon|ramen|soba|pasta|spaghetti|linguine|pho|phở|bún|miến|hủ tiếu|mì"), "noodles"],
+  [foods("eggs?|omelettes?|trứng"), "egg"],
+  [foods("cucumbers?|courgettes?|zucchini|dưa chuột|dưa leo"), "cucumber"],
+  [foods("bananas?|yogh?urt|fruits?|\\p{L}*berr(?:y|ies)|smoothies?|chuối|sữa chua|trái cây|hoa quả"), "fruit"],
 ];
 
 export function DishArt({ type, name = "" }: { type: DishType; name?: string }) {
-  const food = NAMED_FOODS.find(([words]) => words.test(name))?.[1] ?? type;
+  const food = NAMED_FOODS.find(([words]) => words.test(name.normalize("NFC")))?.[1] ?? type;
   return <i className="dish-art" style={{ backgroundImage: `url(/art/paint/food-${food}.webp)` }} aria-hidden="true" />;
 }
 

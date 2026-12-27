@@ -55,7 +55,7 @@ b, strong { font-weight: 700; }
 .button.is-quiet { color: var(--ink); border-image-source: url('/art/paint/line-1.webp'); }
 .button.is-quiet:nth-of-type(2n) { border-image-source: url('/art/paint/line-3.webp'); }
 .button:active { transform: scale(.97); }
-.text-button, .swap, .back-link { min-height: 44px; padding: 0 6px; border: 0; background: url('/art/paint/rule-1.webp') 50% calc(50% + 13px) / calc(100% - 8px) 6px no-repeat; }
+.text-button, .swap, .back-link { min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: url('/art/paint/rule-1.webp') 50% calc(50% + 13px) / calc(100% - 8px) 6px no-repeat; }
 .chip-row { margin: 0 0 22px; display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-row button { min-height: 46px; padding: 0 17px; border: 1px solid transparent; border-image: url('/art/paint/sky-1.webp') 40 fill / 20px / 3px; background: none; }
 .chip-row button:nth-child(3n + 2) { border-image-source: url('/art/paint/sky-2.webp'); }
@@ -90,6 +90,9 @@ b, strong { font-weight: 700; }
 .account-spot.on-page { display: none; margin-top: 34px; }
 .account-email { overflow-wrap: anywhere; }
 .home-offer { display: none; }
+.language-switch { margin: 0 0 10px -8px; display: flex; flex-wrap: wrap; }
+.language-switch button { min-height: 44px; padding: 0 10px; border: 1px solid transparent; background: none; }
+.language-switch button[aria-pressed="true"] { border-image: url('/art/paint/sun-3.webp') 40 fill / 14px / 2px; font-weight: 700; }
 .account-spot .text-button { padding: 0 2px; }
 .content { width: 100%; max-width: 1220px; min-width: 0; margin: 112px auto 38px; padding: 20px clamp(16px, 2.6vw, 38px) 34px; position: relative; border: 22px solid transparent; border-image: url('/art/paint/sheet.webp') 88 / 44px / 6px; background: var(--sheet); background-clip: padding-box; }
 .site-shell > .content { width: calc(100% - 60px); }
@@ -129,7 +132,8 @@ b, strong { font-weight: 700; }
 .cooking-today { margin: 4px 0 0; }
 .day-meals { margin-top: 14px; display: grid; gap: 14px; }
 .meal-head { min-height: 44px; display: flex; align-items: center; gap: 10px; }
-.meal-head :is(h3, h4) { font-size: 22px; text-transform: capitalize; }
+.meal-head :is(h3, h4) { font-size: 22px; }
+.meal-head :is(h3, h4)::first-letter, .dish-line::first-letter { text-transform: uppercase; }
 .meal-head p { min-width: 0; margin: 0; flex: 1; font-size: 15px; line-height: 1.25; }
 .lunchbox { padding: 10px; position: relative; display: grid; gap: 6px; border: 1px solid transparent; border-image: url('/art/paint/box.webp') 64 / 32px / 0px; }
 /* the two clips that hold a lunchbox shut */
@@ -160,7 +164,7 @@ b, strong { font-weight: 700; }
 .day-lines { display: grid; gap: 4px; }
 .day-lines > span { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 6px; }
 .day-lines i { font-size: 15px; font-style: normal; text-transform: capitalize; }
-.day-lines em { margin-left: 8px; font-size: 15px; font-style: normal; }
+.day-lines em { margin-left: 4px; font-size: 15px; font-style: normal; white-space: nowrap; }
 .meal-head strong, .day-lines em.cook { color: var(--red); font-weight: 700; }
 .is-leftovers .meal-head strong, .day-lines em { color: #33588f; }
 .week-list > .button, .calendar .button { margin-top: 26px; }
@@ -340,7 +344,7 @@ a { padding-bottom: 3px; color: inherit; text-decoration: none; background: url(
 .form-submit { margin-top: 22px; }
 
 .toast { width: max-content; max-width: min(calc(100% - 30px), 480px); min-height: 54px; padding: 10px 22px; position: fixed; bottom: 26px; left: 50%; z-index: 100; display: flex; align-items: center; gap: 8px; border: 1px solid transparent; border-image: url('/art/paint/ink-3.webp') 40 fill / 20px / 3px; color: var(--paper); line-height: 1.25; transform: translateX(-50%); animation: toast-in .2s ease-out; }
-.toast button { min-height: 44px; margin: -6px -10px -6px 0; padding: 0 10px; border: 0; color: var(--star); background: none; font-weight: 700; }
+.toast button { min-height: 44px; margin: -6px -10px -6px 0; padding: 0 10px; border: 0; color: var(--star); background: none; font-weight: 700; white-space: nowrap; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } }
 .offline-notice { width: min(calc(100% - 24px), 460px); padding: 8px 12px; position: fixed; bottom: 90px; left: 50%; z-index: 30; transform: translateX(-50%); }
 .offline-notice p { margin: 0 0 14px; }

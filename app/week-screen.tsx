@@ -2,9 +2,10 @@ import { useState } from "react";
 import { DishArt, DishPicture, washOf } from "./doodles";
 import { useDialog } from "./use-dialog";
 import {
-  describeCooking, describeSlots, getBatchSlots, getCalendarWeek, isCookedFresh, MEAL_TIMES, TYPE_LABELS, WEEKDAYS,
+  describeCooking, getBatchSlots, getCalendarWeek, isCookedFresh, MEAL_TIMES,
   type Dish, type DishType, type MealTime, type MealSlot, type WeekPlan,
 } from "./plan";
+import { useWords } from "./use-words";
 
 export type WeekView = "today" | "calendar";
 
@@ -28,10 +29,11 @@ type WeekScreenProps = {
 export function WeekScreen({
   view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, short, opening, onOpenDish, onSwapMeal, onNewWeek, onAddDish, otherAddress,
 }: WeekScreenProps) {
+  const t = useWords();
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
   const mealDialog = useDialog<HTMLElement>(!!openMeal, () => setOpenMeal(null));
-  const week = getCalendarWeek(calendarDate);
+  const week = getCalendarWeek(calendarDate, t);
   const todayIndex = week.days.findIndex((day) => day.key === week.todayKey);
   const hasPlan = MEAL_TIMES.some((time) => plan[time].some((meal) => meal.componentIds.some((id) => dishMap.has(id))));
 
@@ -41,8 +43,8 @@ export function WeekScreen({
   function renderMeal(slot: MealSlot, Heading: "h2" | "h3" | "h4") {
     const { dayIndex, time } = slot;
     const dishes = mealDishes(time, dayIndex);
-    const name = `${WEEKDAYS[dayIndex].long} ${time}`;
-    const title = Heading === "h2" ? name : time;
+    const name = t.mealOn(dayIndex, time);
+    const title = Heading === "h2" ? name : t.times[time];
 
     if (!dishes.length) {
       const type = time === "breakfast" ? "breakfast" : "main";
@@ -50,7 +52,7 @@ export function WeekScreen({
         <section className="meal" key={time} aria-label={name}>
           <div className="meal-head"><Heading>{title}</Heading></div>
           <button className="meal-missing" onClick={() => { setOpenMeal(null); onAddDish(type); }}>
-            Nothing planned. Add a {TYPE_LABELS[type]}
+            {t.addMissing[type]}
           </button>
         </section>
       );
@@ -59,24 +61,24 @@ export function WeekScreen({
     const fresh = isCookedFresh(plan, slot);
     const gone = short.has(`${time}-${dayIndex}`);
     const batch = getBatchSlots(plan, slot);
-    const later = describeSlots(batch.slice(1));
+    const later = t.slots(batch.slice(1));
     return (
       <section className={`meal ${fresh ? "" : "is-leftovers"}`} key={time} aria-label={name}>
         <div className="meal-head">
           <Heading>{title}</Heading>
           <p>
-            <strong>{fresh ? (time === "breakfast" ? "Make" : "Cook") : gone ? "None left" : "Leftovers"}</strong>
-            {gone && ", swap it for something else"}
-            {!fresh && !gone && ` from ${describeSlots([batch[0]])}`}
-            {fresh && later && `, enough for ${later}`}
+            <strong>{fresh ? (time === "breakfast" ? t.make : t.cook) : gone ? t.noneLeft : t.leftovers}</strong>
+            {gone && t.swapForElse}
+            {!fresh && !gone && t.leftoversFrom(t.slots([batch[0]]))}
+            {fresh && later && t.enoughFor(later)}
           </p>
-          <button className="swap" onClick={() => { setOpenMeal(null); onSwapMeal(time, dayIndex); }} aria-label={`Swap ${name}`}>Swap</button>
+          <button className="swap" onClick={() => { setOpenMeal(null); onSwapMeal(time, dayIndex); }} aria-label={t.swapMeal(name)}>{t.swap}</button>
         </div>
         <div className={`lunchbox holds-${dishes.length}`}>
           {dishes.map((dish) => (
             <button className={`compartment ${washOf(dish)}`} key={dish.id} onClick={() => { setOpenMeal(null); onOpenDish(dish); }}>
               <DishPicture dish={dish} size="medium" />
-              <span><span className="sr-only">{TYPE_LABELS[dish.type]}: </span>{dish.name}</span>
+              <span><span className="sr-only">{t.types[dish.type]}: </span>{dish.name}</span>
             </button>
           ))}
         </div>
@@ -90,25 +92,25 @@ export function WeekScreen({
 
   function renderCalendar() {
     return (
-      <section className="calendar" aria-label="Weekly calendar">
-        <div className="calendar-times" aria-hidden="true">{MEAL_TIMES.map((time) => <span key={time}>{time}</span>)}</div>
+      <section className="calendar" aria-label={t.weeklyCalendar}>
+        <div className="calendar-times" aria-hidden="true">{MEAL_TIMES.map((time) => <span key={time}>{t.shortTimes[time]}</span>)}</div>
         <ol>
           {week.days.map((day, dayIndex) => (
             <li key={day.key} className={dayIndex === todayIndex ? "is-today" : ""}>
-              <h2>{day.short} <b>{day.date}</b>{dayIndex === todayIndex && <span className="sr-only"> (today)</span>}</h2>
+              <h2>{day.short} <b>{day.date}</b>{dayIndex === todayIndex && <span className="sr-only"> {t.todayMark}</span>}</h2>
               {MEAL_TIMES.map((time) => {
                 const [lead] = mealDishes(time, dayIndex);
                 const fresh = isCookedFresh(plan, { dayIndex, time });
-                const state = fresh ? (time === "breakfast" ? "make" : "cook") : short.has(`${time}-${dayIndex}`) ? "none left" : "leftovers";
+                const state = fresh ? (time === "breakfast" ? t.makeSmall : t.cookSmall) : short.has(`${time}-${dayIndex}`) ? t.noneLeftSmall : t.leftoversSmall;
                 return (
                   <button
                     key={time}
                     className={`calendar-meal ${lead ? fresh ? washOf(lead) : "is-leftovers" : "is-missing"}`}
-                    aria-label={`${day.long} ${time}: ${lead ? `${lead.name}, ${state}` : "nothing planned"}`}
+                    aria-label={`${t.mealOn(dayIndex, time)}: ${lead ? `${lead.name}, ${state}` : t.nothingPlanned}`}
                     onClick={() => setOpenMeal({ dayIndex, time })}
                   >
                     {lead && fresh && <DishPicture dish={lead} size="medium" />}
-                    <span>{lead ? lead.name : "Add"}</span>
+                    <span>{lead ? lead.name : t.add}</span>
                     {lead && time !== "breakfast" && <small>{state}</small>}
                   </button>
                 );
@@ -116,7 +118,7 @@ export function WeekScreen({
             </li>
           ))}
         </ol>
-        <button className="button is-quiet" onClick={onNewWeek}>Mix a new week</button>
+        <button className="button is-quiet" onClick={onNewWeek}>{t.mixNewWeek}</button>
       </section>
     );
   }
@@ -134,10 +136,11 @@ export function WeekScreen({
                 const [main] = mealDishes(time, dayIndex);
                 return (
                   <span key={time}>
-                    <i>{time}</i>
+                    <i>{t.shortTimes[time]}</i>
                     <span>
-                      {main ? main.name : "nothing planned"}
-                      {main && (isCookedFresh(plan, { dayIndex, time }) ? <em className="cook">cook</em> : <em>{short.has(`${time}-${dayIndex}`) ? "none left" : "leftovers"}</em>)}
+                      {main ? main.name : t.nothingPlanned}
+                      {main && " "}
+                      {main && (isCookedFresh(plan, { dayIndex, time }) ? <em className="cook">{t.cookSmall}</em> : <em>{short.has(`${time}-${dayIndex}`) ? t.noneLeftSmall : t.leftoversSmall}</em>)}
                     </span>
                   </span>
                 );
@@ -152,48 +155,48 @@ export function WeekScreen({
   }
 
   const goneToday = MEAL_TIMES.filter((time) => short.has(`${time}-${todayIndex}`));
-  const comingDays = WEEKDAYS.map((_, index) => index).filter((index) => index > todayIndex);
-  const earlierDays = WEEKDAYS.map((_, index) => index).filter((index) => index < todayIndex);
+  const comingDays = week.days.map((_, index) => index).filter((index) => index > todayIndex);
+  const earlierDays = week.days.map((_, index) => index).filter((index) => index < todayIndex);
 
   return (
     <div className="week-screen">
       <header className="screen-header">
         <div>
-          <h1>What are we eating?</h1>
+          <h1>{t.whatToEat}</h1>
           {/* The server may be in another time zone, so the key redraws the date in the visitor's own. */}
           <p key={String(opening)} suppressHydrationWarning>{week.label}</p>
         </div>
         {hasPlan && (
-          <div className="view-switch" role="group" aria-label="Show">
-            <button aria-pressed={view === "today"} onClick={() => onChangeView("today")}>Today</button>
-            <button aria-pressed={view === "calendar"} onClick={() => onChangeView("calendar")}>Calendar</button>
+          <div className="view-switch" role="group" aria-label={t.show}>
+            <button aria-pressed={view === "today"} onClick={() => onChangeView("today")}>{t.today}</button>
+            <button aria-pressed={view === "calendar"} onClick={() => onChangeView("calendar")}>{t.calendar}</button>
           </div>
         )}
       </header>
 
-      {!hasPlan && opening && <p className="week-opening" role="status">Opening your kitchen…</p>}
+      {!hasPlan && opening && <p className="week-opening" role="status">{t.saved.loading}</p>}
 
       {!hasPlan && !opening && (
         <section className="week-empty">
           <div className="lunchbox holds-3" aria-hidden="true">
-            <span className={`compartment ${washOf({ type: "main" })}`}><DishArt type="main" />a main</span>
-            <span className={`compartment ${washOf({ type: "base" })}`}><DishArt type="base" />rice or noodles</span>
-            <span className={`compartment ${washOf({ type: "side" })}`}><DishArt type="side" />a side</span>
+            <span className={`compartment ${washOf({ type: "main" })}`}><DishArt type="main" />{t.aMain}</span>
+            <span className={`compartment ${washOf({ type: "base" })}`}><DishArt type="base" />{t.aBase}</span>
+            <span className={`compartment ${washOf({ type: "side" })}`}><DishArt type="side" />{t.aSide}</span>
           </div>
           <div>
             {dishMap.size ? (
               <>
-                <h2>{dishMap.size === 1 ? "One dish is" : `${dishMap.size} dishes are`} in your kitchen.</h2>
-                <p>Mix them into a week now, or add more first for more variety.</p>
-                <button className="button" onClick={onNewWeek}>Mix my week</button>
-                <button className="button is-quiet" onClick={onBrowseIdeas}>Browse recipe ideas</button>
+                <h2>{t.dishesReady(dishMap.size)}</h2>
+                <p>{t.mixThem}</p>
+                <button className="button" onClick={onNewWeek}>{t.mixMyWeek}</button>
+                <button className="button is-quiet" onClick={onBrowseIdeas}>{t.browseIdeas}</button>
               </>
             ) : (
               <>
-                <h2>Your lunchbox is empty.</h2>
-                <p>Pick a few dishes you like, or add your own. Lunches, dinners, leftovers and the grocery list are worked out from there.</p>
-                <button className="button" onClick={onBrowseIdeas}>Browse recipe ideas</button>
-                <button className="button is-quiet" onClick={() => onAddDish("main")}>Add my own dish</button>
+                <h2>{t.lunchboxEmpty}</h2>
+                <p>{t.lunchboxEmptyHelp}</p>
+                <button className="button" onClick={onBrowseIdeas}>{t.browseIdeas}</button>
+                <button className="button is-quiet" onClick={() => onAddDish("main")}>{t.addMyOwn}</button>
                 {otherAddress}
               </>
             )}
@@ -205,23 +208,23 @@ export function WeekScreen({
       {hasPlan && view === "today" && (
         <div className="week-layout">
           <section className="today-panel" aria-labelledby="today-title">
-            <h2 id="today-title">Today, {WEEKDAYS[todayIndex].long}</h2>
-            <p className="cooking-today">{goneToday.length ? `No food left for ${goneToday.join(" and ")}. Swap ${goneToday.length > 1 ? "them" : "it"} for something else.` : describeCooking(plan, todayIndex)}</p>
+            <h2 id="today-title">{t.todayIs(todayIndex)}</h2>
+            <p className="cooking-today">{goneToday.length ? t.foodGone(goneToday) : describeCooking(plan, todayIndex, t)}</p>
             {renderMeals(todayIndex, "h3")}
           </section>
-          <section className="week-list" aria-label="Other days this week">
-            {!!comingDays.length && <><h2>Coming up</h2><ul>{comingDays.map(renderDayRow)}</ul></>}
-            {!!earlierDays.length && <><h2>Earlier this week</h2><ul>{earlierDays.map(renderDayRow)}</ul></>}
-            <button className="button is-quiet" onClick={onNewWeek}>Mix a new week</button>
+          <section className="week-list" aria-label={t.otherDays}>
+            {!!comingDays.length && <><h2>{t.comingUp}</h2><ul>{comingDays.map(renderDayRow)}</ul></>}
+            {!!earlierDays.length && <><h2>{t.earlier}</h2><ul>{earlierDays.map(renderDayRow)}</ul></>}
+            <button className="button is-quiet" onClick={onNewWeek}>{t.mixNewWeek}</button>
           </section>
         </div>
       )}
       {openMeal && (
         <div className="modal-backdrop">
-          <button type="button" className="modal-backdrop-dismiss" aria-label="Close meal" onClick={() => setOpenMeal(null)} />
-          <section ref={mealDialog} className="meal-dialog" role="dialog" aria-modal="true" aria-label={`${WEEKDAYS[openMeal.dayIndex].long} ${openMeal.time}`}>
+          <button type="button" className="modal-backdrop-dismiss" aria-label={t.closeMeal} onClick={() => setOpenMeal(null)} />
+          <section ref={mealDialog} className="meal-dialog" role="dialog" aria-modal="true" aria-label={t.mealOn(openMeal.dayIndex, openMeal.time)}>
             {renderMeal(openMeal, "h2")}
-            <button className="button is-quiet" onClick={() => setOpenMeal(null)}>Close</button>
+            <button className="button is-quiet" onClick={() => setOpenMeal(null)}>{t.close}</button>
           </section>
         </div>
       )}

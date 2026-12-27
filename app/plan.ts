@@ -1,4 +1,5 @@
 import type { Fridge } from "./fridge";
+import { en, nameOf, type Words } from "./words.ts";
 
 export type DishType = "main" | "base" | "side" | "breakfast" | "complete";
 export type MealTime = "breakfast" | "lunch" | "dinner";
@@ -70,32 +71,22 @@ export const toDateKey = (date: Date) =>
 export const getWeekOf = (date: Date) =>
   toDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7)));
 
-export function getCalendarWeek(referenceDate: Date) {
+export function getCalendarWeek(referenceDate: Date, words: Words = en) {
   const start = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
   start.setDate(start.getDate() - (start.getDay() === 0 ? 6 : start.getDay() - 1));
 
-  const days = WEEKDAYS.map((weekday, index) => {
+  const days = words.days.map((weekday, index) => {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
     return { ...weekday, date: String(date.getDate()), key: localDateKey(date) };
   });
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
-  const monthName = (date: Date) => date.toLocaleDateString("en-US", { month: "long" });
-  const label = start.getMonth() === end.getMonth()
-    ? `${monthName(start)} ${start.getDate()}—${end.getDate()}`
-    : `${monthName(start)} ${start.getDate()}—${monthName(end)} ${end.getDate()}`;
 
-  return { days, label, todayKey: localDateKey(referenceDate) };
+  return { days, label: words.weekLabel(start, end), todayKey: localDateKey(referenceDate) };
 }
 
-export const TYPE_LABELS: Record<DishType, string> = {
-  main: "main dish",
-  base: "base",
-  side: "side dish",
-  breakfast: "breakfast",
-  complete: "complete meal",
-};
+export const DISH_TYPES: DishType[] = ["main", "base", "side", "breakfast", "complete"];
 
 export const TYPE_SYMBOLS: Record<DishType, string> = {
   main: "◒",
@@ -199,28 +190,22 @@ export function isCookedFresh(plan: WeekPlan, slot: MealSlot) {
   return first.dayIndex === slot.dayIndex && first.time === slot.time;
 }
 
-export function describeCooking(plan: WeekPlan, dayIndex: number) {
+export function describeCooking(plan: WeekPlan, dayIndex: number, { cooking }: Words = en) {
   const hasMeal = (time: MealTime) => !!plan[time][dayIndex]?.componentIds.length;
   if (!hasMeal("lunch") || !hasMeal("dinner")) return "";
   const lunch = isCookedFresh(plan, { dayIndex, time: "lunch" });
   const dinner = isCookedFresh(plan, { dayIndex, time: "dinner" });
-  if (lunch && dinner) return "Cook lunch and dinner.";
-  if (lunch) return "Cook lunch. Dinner is leftovers.";
-  if (dinner) return "Lunch is leftovers. Cook dinner.";
-  return "Nothing to cook. Lunch and dinner are leftovers.";
-}
-
-/** "Sun lunch and dinner", naming each day once. */
-export function describeSlots(slots: MealSlot[]) {
-  return slots
-    .map(({ dayIndex, time }, index) => slots[index - 1]?.dayIndex === dayIndex ? time : `${WEEKDAYS[dayIndex].short} ${time}`)
-    .join(" and ");
+  if (lunch && dinner) return cooking.both;
+  if (lunch) return cooking.lunch;
+  if (dinner) return cooking.dinner;
+  return cooking.none;
 }
 
 const FRACTION_SIGNS: [number, string][] = [[1 / 8, "⅛"], [1 / 4, "¼"], [1 / 3, "⅓"], [1 / 2, "½"], [2 / 3, "⅔"], [3 / 4, "¾"]];
 
 /** "1½ cup", or only the words when a recipe gives no number ("some"). */
-export function formatAmount({ amount, unit }: Pick<Ingredient, "amount" | "unit">) {
+export function formatAmount({ amount, unit: savedUnit }: Pick<Ingredient, "amount" | "unit">, words: Words = en) {
+  const unit = nameOf(words.units, savedUnit);
   if (!amount) return unit;
   const whole = Math.floor(amount + 0.01);
   const sign = FRACTION_SIGNS.find(([value]) => Math.abs(amount - whole - value) < 0.02)?.[1];

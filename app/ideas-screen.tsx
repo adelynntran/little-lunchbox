@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { formatAmount, type Dish } from "./plan";
 import { CUISINES, loadIdeaDish, loadIdeas, type Cuisine, type RecipeIdea } from "./recipe-ideas";
+import { useWords } from "./use-words";
+import { nameOf } from "./words";
 
 const SWIPE_DISTANCE = 90;
 const EVERYDAY = /^(salt|pepper|black pepper|sugar|oil|.* oil)$/i;
@@ -14,6 +16,7 @@ type IdeasScreenProps = {
 };
 
 export function IdeasScreen({ dishes, pantryItems, onAdd, onProblem, onDone }: IdeasScreenProps) {
+  const t = useWords();
   const [pile, setPile] = useState<RecipeIdea[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -45,7 +48,7 @@ export function IdeasScreen({ dishes, pantryItems, onAdd, onProblem, onDone }: I
     try {
       onAdd(await loadIdeaDish(idea));
     } catch {
-      onProblem("That recipe would not load. Check your internet and try again.");
+      onProblem(t.recipeFailed);
     }
   }
 
@@ -55,43 +58,44 @@ export function IdeasScreen({ dishes, pantryItems, onAdd, onProblem, onDone }: I
     <div className="ideas-screen">
       <header className="screen-header">
         <div>
-          <button className="back-link" onClick={onDone}>Back to my kitchen</button>
-          <h1>Recipe ideas</h1>
-          <p>Swipe left to add it, right to put it back.</p>
+          <button className="back-link" onClick={onDone}>{t.backToKitchen}</button>
+          <h1>{t.recipeIdeas}</h1>
+          <p>{t.swipeHelp}</p>
         </div>
       </header>
-      <div className="chip-row" role="group" aria-label="Cuisine">
+      <div className="chip-row" role="group" aria-label={t.cuisine}>
         {(["All", ...Object.keys(CUISINES)] as (Cuisine | "All")[]).map((name) => (
-          <button key={name} aria-pressed={cuisine === name} onClick={() => setCuisine(name)}>{name}</button>
+          <button key={name} aria-pressed={cuisine === name} onClick={() => setCuisine(name)}>{name === "All" ? t.allCuisines : nameOf(t.families, name)}</button>
         ))}
       </div>
 
-      {state === "loading" && <p role="status">Getting recipe ideas…</p>}
+      {state === "loading" && <p role="status">{t.gettingIdeas}</p>}
       {state === "failed" && (
         <div role="alert">
-          <p>The recipe ideas would not load. Your own kitchen is fine.</p>
-          <button className="button" onClick={() => { setState("loading"); setAttempt(attempt + 1); }}>Try again</button>
+          <p>{t.ideasFailed}</p>
+          <button className="button" onClick={() => { setState("loading"); setAttempt(attempt + 1); }}>{t.tryAgain}</button>
         </div>
       )}
-      {state === "ready" && !top && <p>You have added every {cuisine === "All" ? "" : `${cuisine} `}idea. Pick another cuisine, or add your own dishes.</p>}
+      {state === "ready" && !top && <p>{t.allAdded(cuisine === "All" ? "" : nameOf(t.families, cuisine))}</p>}
       {state === "ready" && top && (
         <div className="idea-pile">
           {next && <div className="idea-card is-next" aria-hidden="true"><IdeaFront idea={next} /></div>}
           <IdeaCard key={top.id} idea={top} usual={usual} onAdd={() => add(top)} onPutBack={() => putBack(top)} />
         </div>
       )}
-      <p className="idea-credit">Recipes and photos: <a href="https://www.themealdb.com/" target="_blank" rel="noreferrer">TheMealDB</a></p>
+      <p className="idea-credit">{t.ideasCredit} <a href="https://www.themealdb.com/" target="_blank" rel="noreferrer">TheMealDB</a></p>
     </div>
   );
 }
 
 function IdeaFront({ idea }: { idea: RecipeIdea }) {
+  const t = useWords();
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- the photo already comes in the size we need */}
       <img src={`${idea.image}/large`} alt="" draggable={false} />
       <span className="idea-name">{idea.name}</span>
-      <span className="idea-cuisine">{idea.cuisine}</span>
+      <span className="idea-cuisine">{nameOf(t.families, idea.cuisine)}</span>
     </>
   );
 }
@@ -99,6 +103,8 @@ function IdeaFront({ idea }: { idea: RecipeIdea }) {
 type IdeaCardProps = { idea: RecipeIdea; usual: Set<string>; onAdd: () => Promise<void>; onPutBack: () => void };
 
 function IdeaCard({ idea, usual, onAdd, onPutBack }: IdeaCardProps) {
+  const t = useWords();
+  const cuisine = nameOf(t.families, idea.cuisine);
   const [flipped, setFlipped] = useState(false);
   const [dish, setDish] = useState<Dish | "failed" | null>(null);
   const [shift, setShift] = useState(0);
@@ -154,34 +160,34 @@ function IdeaCard({ idea, usual, onAdd, onPutBack }: IdeaCardProps) {
       <article
         className={`idea-card ${shift && !leaving ? "is-held" : ""}`}
         style={{ transform: `translateX(${shift}px) rotate(${shift / 40}deg)` }}
-        aria-label={`${idea.name}, ${idea.cuisine}`}
+        aria-label={`${idea.name}, ${cuisine}`}
         onPointerDown={(event) => { start.current = { x: event.clientX, y: event.clientY }; dragged.current = false; }}
         onPointerMove={onPointerMove}
         onPointerUp={() => endDrag(false)}
         onPointerCancel={() => endDrag(true)}
       >
         {!flipped ? (
-          <button className="idea-front" onClick={flip} aria-label={`${idea.name}, ${idea.cuisine}. Show ingredients`}>
+          <button className="idea-front" onClick={flip} aria-label={`${idea.name}, ${cuisine}. ${t.showIngredients}`}>
             <IdeaFront idea={idea} />
           </button>
         ) : (
           <div className="idea-back">
             <h2>{idea.name}</h2>
-            {!!shared.length && <p>You already use {shared.join(", ").toLowerCase()}.</p>}
-            {dish === null && <p role="status">Getting the ingredients…</p>}
-            {dish === "failed" && <p>The ingredients would not load.</p>}
+            {!!shared.length && <p>{t.alreadyUse(shared.join(", ").toLowerCase())}</p>}
+            {dish === null && <p role="status">{t.gettingIngredients}</p>}
+            {dish === "failed" && <p>{t.ingredientsFailed}</p>}
             {dish && dish !== "failed" && (
-              <ul>{dish.ingredients.map((item, index) => <li key={index}><span>{item.name}</span><span>{formatAmount(item)}</span></li>)}</ul>
+              <ul>{dish.ingredients.map((item, index) => <li key={index}><span>{item.name}</span><span>{formatAmount(item, t)}</span></li>)}</ul>
             )}
-            <button onClick={flip}><span>Show photo</span></button>
+            <button onClick={flip}><span>{t.showPhoto}</span></button>
           </div>
         )}
-        {shift < -30 && <span className="idea-verdict to-kitchen">Add to kitchen</span>}
-        {shift > 30 && <span className="idea-verdict to-pile">Back in the pile</span>}
+        {shift < -30 && <span className="idea-verdict to-kitchen">{t.toKitchen}</span>}
+        {shift > 30 && <span className="idea-verdict to-pile">{t.toPile}</span>}
       </article>
       <div className="idea-choices">
-        <button className="button" onClick={() => decide("left")}>← Add to kitchen</button>
-        <button className="button is-quiet" onClick={() => decide("right")}>Put back →</button>
+        <button className="button" onClick={() => decide("left")}>← {t.toKitchen}</button>
+        <button className="button is-quiet" onClick={() => decide("right")}>{t.putBackCard} →</button>
       </div>
     </>
   );
