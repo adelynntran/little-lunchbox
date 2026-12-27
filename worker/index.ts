@@ -1,10 +1,14 @@
+/// <reference types="vite/client" />
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { KeysUnavailable, readLogin } from "./login";
 
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  TEAM_DOMAIN: string;
+  POLICY_AUD: string;
   IMAGES: {
     input(stream: ReadableStream): {
       transform(options: Record<string, unknown>): {
@@ -17,31 +21,33 @@ interface Env {
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
   passThroughOnException(): void;
-  access?: {
-    aud: string;
-    getIdentity(): Promise<{ email?: string } | null>;
-  };
 }
+
+const PROTECTION = {
+  // No other website may show this one inside itself.
+  "x-frame-options": "DENY",
+  "content-security-policy": "frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  // Recipe websites are not told where a visitor came from.
+  "referrer-policy": "no-referrer",
+};
 
 const OWNER_HEADER = "x-little-lunchbox-owner";
 
-async function withVerifiedOwner(request: Request, ctx: ExecutionContext) {
+/**
+ * Tells the app who is signed in. The address comes from inside Cloudflare's signed login note,
+ * so a request that only claims to be someone gets nobody's kitchen.
+ */
+async function withVerifiedOwner(request: Request, env: Env) {
   const headers = new Headers(request.headers);
-
-  // Never trust an identity header supplied by the browser. Only Cloudflare
-  // Access's verified execution context is allowed to set the database owner.
   headers.delete(OWNER_HEADER);
-  if (ctx.access) {
-    const identity = await ctx.access.getIdentity();
-    if (identity?.email) headers.set(OWNER_HEADER, identity.email.trim().toLowerCase());
-  } else {
-    // Workers with Static Assets run behind Cloudflare's internal asset router,
-    // which currently does not forward ctx.access. Access still authenticates
-    // the request and attaches both the signed assertion and verified email.
-    const assertion = request.headers.get("cf-access-jwt-assertion");
-    const email = request.headers.get("cf-access-authenticated-user-email");
-    if (assertion && email) headers.set(OWNER_HEADER, email.trim().toLowerCase());
-  }
+
+  const note = request.headers.get("cf-access-jwt-assertion");
+  const email = import.meta.env.DEV
+    // The preview on this Mac has no Cloudflare in front. This line is not in the version that goes online.
+    ? note && request.headers.get("cf-access-authenticated-user-email")
+    : await readLogin(note, { teamDomain: env.TEAM_DOMAIN, appTag: env.POLICY_AUD });
+  if (email) headers.set(OWNER_HEADER, email.trim().toLowerCase());
 
   return new Request(request, { headers });
 }
@@ -67,7 +73,17 @@ const worker = {
       }, allowedWidths);
     }
 
-    return handler.fetch(await withVerifiedOwner(request, ctx), env, ctx);
+    let checked: Request;
+    try {
+      checked = await withVerifiedOwner(request, env);
+    } catch (error) {
+      if (!(error instanceof KeysUnavailable)) throw error;
+      return Response.json({ error: "Could not check your sign-in. Try again in a minute." }, { status: 503 });
+    }
+    const response = await handler.fetch(checked, env, ctx);
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(PROTECTION)) headers.set(name, value);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 };
 

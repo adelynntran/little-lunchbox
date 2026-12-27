@@ -16,7 +16,7 @@ import {
 } from "./plan";
 import { AddFromCode, AddWays, DishFacts, ShareDish } from "./sharing";
 import { useDialog } from "./use-dialog";
-import { hasUnsavedChanges, useKitchen } from "./use-kitchen";
+import { forgetKitchen, hasUnsavedChanges, useKitchen } from "./use-kitchen";
 import { WeekScreen, type WeekView } from "./week-screen";
 
 const LEGACY_STARTER_DISH_IDS = new Set([
@@ -260,6 +260,7 @@ export default function Home() {
       notify("Your last changes are not saved online yet. Try again in a moment.");
       return;
     }
+    forgetKitchen();
     // Cloudflare's own address for signing out. It only exists online, where Cloudflare stands in front of the app.
     window.location.assign("/cdn-cgi/access/logout");
   }
@@ -327,6 +328,12 @@ export default function Home() {
     { id: "grocery", label: "Grocery list" },
     { id: "leftovers", label: "Leftovers" },
   ];
+  // An empty kitchen looks like lost food to someone who picked another Google address by mistake.
+  const otherAddress = email && status === "synced" && (
+    <p className="other-address">
+      You’re signed in as {email}. Used another address before? <button className="text-button" onClick={() => void signOut()}>Sign out and switch</button>
+    </p>
+  );
   const savedMessage = {
     loading: "Opening your kitchen…",
     saving: "Saving…",
@@ -374,6 +381,7 @@ export default function Home() {
             onSwapMeal={regenerateMeal}
             onNewWeek={regenerateWeek}
             onAddDish={openAddDish}
+            otherAddress={otherAddress}
           />
         )}
 
@@ -413,7 +421,7 @@ export default function Home() {
               ))}
             </div>
             {!dishes.length ? (
-              <div className="empty-state"><i className="cat" /><h2>Nothing in here yet.</h2><p>Add a dish you already cook, or pick one from the recipe ideas.</p></div>
+              <div className="empty-state"><i className="cat" /><h2>Nothing in here yet.</h2><p>Add a dish you already cook, or pick one from the recipe ideas.</p>{otherAddress}</div>
             ) : !filteredDishes.length && (
               <div className="empty-state"><h2>No dish like that.</h2><button className="button is-quiet" onClick={() => { setQuery(""); setTypeFilter("all"); }}>Show all dishes</button></div>
             )}

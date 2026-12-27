@@ -22,10 +22,11 @@ type WeekScreenProps = {
   onSwapMeal: (time: MealTime, dayIndex: number) => void;
   onNewWeek: () => void;
   onAddDish: (type: DishType) => void;
+  otherAddress: React.ReactNode;
 };
 
 export function WeekScreen({
-  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, short, opening, onOpenDish, onSwapMeal, onNewWeek, onAddDish,
+  view, onChangeView, onBrowseIdeas, calendarDate, plan, dishMap, short, opening, onOpenDish, onSwapMeal, onNewWeek, onAddDish, otherAddress,
 }: WeekScreenProps) {
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [openMeal, setOpenMeal] = useState<MealSlot | null>(null);
@@ -193,6 +194,7 @@ export function WeekScreen({
                 <p>Pick a few dishes you like, or add your own. Lunches, dinners, leftovers and the grocery list are worked out from there.</p>
                 <button className="button" onClick={onBrowseIdeas}>Browse recipe ideas</button>
                 <button className="button is-quiet" onClick={() => onAddDish("main")}>Add my own dish</button>
+                {otherAddress}
               </>
             )}
           </div>

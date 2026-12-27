@@ -112,6 +112,7 @@ b, strong { font-weight: 700; }
 .empty-state { max-width: 430px; margin: 24px auto; display: grid; justify-items: center; text-align: center; }
 .empty-state .cat { width: 137px; height: 160px; margin-bottom: 14px; }
 .empty-state p { margin: 6px 0 18px; }
+.other-address { font-size: 16px; overflow-wrap: anywhere; }
 
 /* Pictures of food: the dish's photo, or a small drawing */
 .dish-art, .dish-photo { flex: 0 0 auto; }

@@ -43,6 +43,13 @@ export function hasUnsavedChanges() {
   return note ? note.dirty : !!readDevice()?.dishes.length;
 }
 
+/** After signing out, the next person at this browser finds nothing. Someone else's unsaved changes stay for them. */
+export function forgetKitchen() {
+  for (const part of Object.values(PARTS)) localStorage.removeItem(`little-lunchbox-${part}`);
+  localStorage.removeItem(NOTE_KEY);
+  localStorage.removeItem("little-lunchbox-before-choice");
+}
+
 export type KitchenConflict = { device: KitchenState; saved: KitchenState };
 
 /**

@@ -5,6 +5,12 @@ import hostingConfig from "./.openai/hosting.json";
 
 const LITTLE_LUNCHBOX_DATABASE_ID = "72d0e59b-57a8-4941-bfd6-f99666b4c36f";
 
+// Cloudflare's login for this app. Not secret: both are in the address of the login page that anyone can open.
+const LOGIN = {
+  TEAM_DOMAIN: "https://damp-hat-c803.cloudflareaccess.com",
+  POLICY_AUD: "a2eb07f5026205dce357affaa6548c0a27b48960095481b87d532c35df244eb2",
+};
+
 const { d1, r2 } = hostingConfig;
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
@@ -13,6 +19,7 @@ const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const localBindingConfig = {
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
+  vars: LOGIN,
   d1_databases: d1
     ? [
         {

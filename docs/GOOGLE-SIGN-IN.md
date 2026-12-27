@@ -2,7 +2,7 @@
 
 Adelynn does this by hand, once. It takes two websites: Google makes a "key" for the app, and Cloudflare uses it at the door. Both are free. Button names come from the official guides of December 2026.
 
-The email code keeps working until the last part, so a mistake cannot lock anyone out.
+Signing in with Cloudflare itself keeps working until the last part, so a mistake cannot lock Adelynn out.
 
 **Never put the client secret in this project, in a chat or in a screenshot.** It is a password.
 
@@ -46,6 +46,6 @@ Only after part 4 works.
 2. Set **Session Duration** to 1 month, so friends rarely have to sign in again.
 3. Try a private window once more.
 
-To go back, turn the email code on again in the same place and turn instant authentication off.
+To go back, turn Cloudflare on again in the same place and turn instant authentication off.
 
 Sources: [Cloudflare: Google](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/), [Cloudflare: application settings](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/), [Google: OAuth clients](https://support.google.com/cloud/answer/15549257), [Google: audience](https://support.google.com/cloud/answer/15549945), [Google: when review is needed](https://support.google.com/cloud/answer/13463073)

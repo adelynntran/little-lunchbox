@@ -38,6 +38,13 @@
 - Still to test on a real iPhone and Android phone once it is online: signing in from the icon, the icon itself, and signing out. Cloudflare guards the icon and app file too, so a phone may show a plain icon. If so, those files can be made public, after a yes.
 - It needs internet to open. Opening without internet would be a separate job.
 
+**Safety, built and tested on this Mac, not live.** Worked out with little-lunchbox-ideas. Recipes for adding, removing and restoring are in `docs/SAFETY.md`.
+- The app checks the signature on Cloudflare's login note itself. A made-up note, an ended one or one for another app opens nothing. Two pretend people could not read or change each other's kitchen in the built version.
+- Other websites cannot save here or show the app inside themselves. Very large saves, more than 20 new codes an hour and database details in error messages are stopped.
+- Signing out clears the kitchen from that browser once everything is saved. An empty kitchen says which address is signed in.
+- Before friends join, by Adelynn: two-step login on Google, Cloudflare and GitHub; branch preview pages off, because they use the real database; GitHub secret scanning, push protection, Dependabot and a rule against force pushes on `main`; a try with an address that is not on the list.
+- Later: "Download my kitchen" and "Delete my kitchen" buttons, a separate test database, limits on where scripts come from.
+
 **Still to do:** check Cloudflare's login note, turn on Google sign-in with [these steps](GOOGLE-SIGN-IN.md), "paste a link", tidy up.
 
 **Good to know:** the new version adds three tables to the live database by itself: one for the daily copies, and two for sharing. It changes nothing in the existing one.

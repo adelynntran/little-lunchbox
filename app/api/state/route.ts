@@ -1,4 +1,4 @@
-import { getOwner, unauthorized } from "../owner";
+import { fromAnotherSite, getOwner, otherSiteRefused, unauthorized } from "../owner";
 
 type StoredState = {
   dishes: unknown[];
@@ -46,6 +46,22 @@ const createBackupTableSql = `
   )
 `;
 const BACKUP_DAYS = 30;
+const LONGEST_KITCHEN = 1_000_000;
+const PRIVATE = { "cache-control": "no-store" };
+
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** The details go to Cloudflare's log. The visitor only hears that it did not work. */
+function failed(message: string, error: unknown) {
+  console.error(message, error);
+  return Response.json({ error: message }, { status: 500 });
+}
 
 /** Lets a browser notice that a different person signed in, without storing their address. */
 async function accountId(owner: string) {
@@ -88,7 +104,7 @@ export async function GET(request: Request) {
       .first<StateRow>();
 
     const account = await accountId(owner);
-    if (!row) return Response.json({ account, email: owner, revision: 0, state: null });
+    if (!row) return Response.json({ account, email: owner, revision: 0, state: null }, { headers: PRIVATE });
 
     return Response.json({
       account,
@@ -102,12 +118,9 @@ export async function GET(request: Request) {
       },
       revision: row.revision,
       updatedAt: row.updated_at,
-    });
+    }, { headers: PRIVATE });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unable to load your kitchen." },
-      { status: 500 },
-    );
+    return failed("Unable to load your kitchen.", error);
   }
 }
 
@@ -115,13 +128,15 @@ export async function PUT(request: Request) {
   const owner = getOwner(request);
   if (!owner) return unauthorized();
 
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 1_000_000) {
+  if (fromAnotherSite(request)) return otherSiteRefused();
+
+  const body = await request.text();
+  if (body.length > LONGEST_KITCHEN) {
     return Response.json({ error: "Kitchen data is too large." }, { status: 413 });
   }
 
   try {
-    const payload = await request.json();
+    const payload = readJson(body);
     if (!isStoredState(payload)) {
       return Response.json({ error: "Invalid Little Lunchbox state." }, { status: 400 });
     }
@@ -174,9 +189,6 @@ export async function PUT(request: Request) {
 
     return Response.json({ saved: true, revision: baseRevision + 1, updatedAt: now });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unable to save your kitchen." },
-      { status: 500 },
-    );
+    return failed("Unable to save your kitchen.", error);
   }
 }
