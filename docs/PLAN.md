@@ -1,6 +1,6 @@
 # Little Lunchbox: plan to finish
 
-26 December 2026. Nothing here is live. The work is on the branch `redesign-weekly-menu`.
+26 December 2026. The painted version went live today, from the branch `log-in`. Google sign-in works on the live app.
 
 **Who it is for:** Adelynn and a few friends, fewer than 10 people. It stays private.
 
@@ -16,7 +16,7 @@
 
 **Agreed:** Google sign-in through Cloudflare, an empty kitchen for everyone, TheMealDB recipes as suggestions only. All friends have Google accounts and start fresh.
 
-**Built and tested on this Mac, not live:**
+**Live since 26 December 2026:**
 - Safe saving. A failed load can no longer wipe a kitchen, an old device cannot overwrite a newer copy, and the first copy of each day is kept for 30 days.
 - Recipe ideas as swipe cards: left adds to the kitchen, right puts back, a tap shows the ingredients.
 - A Today and a Calendar view of the week. The menu now knows which week it belongs to.
@@ -26,15 +26,15 @@
 
 **Look:** the painted tablecloth, cat and fish are the design. Every frame, button, line, icon and food picture is a small watercolour picture in `public/art/paint/`, stretched to fit, so nothing is a plain computer shape. One sheet of paper per screen, a photo or small painting on every dish, headings in brush lettering (Mansalva), small text in plain, clear letters (Andika). Dark red marks the main button, the number to buy and what needs doing; yellow marks where you are. Adelynn will draw their own pictures later.
 
-**Sharing a recipe by code, built and tested on this Mac, not live.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend presses "Add a dish" in My kitchen, then "From a code", types it, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
+**Sharing a recipe by code. Live since 26 December 2026.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend presses "Add a dish" in My kitchen, then "From a code", types it, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
 - My choices, easy to change: no lookalike characters (O, 0, I, 1, L, S, Z, U), capitals do not matter, one code works for several friends, and 20 tries an hour per person.
 - A dish with a web link travels as ingredients and link. Its note stays behind, because it may hold copied steps. TheMealDB dishes keep their photo and credit.
 - The server never tells a friend who shared a dish. A code that has run out is deleted after 7 days.
 
-**Login, the part inside the app, built and tested on this Mac, not live.** The signed-in address with "Sign out" sits under the side menu, and at the bottom of each screen on a phone. When a sign-in ends, a card asks to sign in again and says whether the last changes are saved. It waits until an open form is closed.
+**Login, the part inside the app. Live since 26 December 2026.** The signed-in address with "Sign out" sits under the side menu, and at the bottom of each screen on a phone. When a sign-in ends, a card asks to sign in again and says whether the last changes are saved. It waits until an open form is closed.
 - The page before sign-in belongs to Cloudflare. Its free plan allows a name, a logo, colours and a short text. A fully painted login or "not on the guest list" page needs [their paid plan](https://developers.cloudflare.com/cloudflare-one/reusable-components/custom-pages/access-custom-pages/).
 
-**Home screen app, built on this Mac, not live.** It is the same website with its own icon, opened full screen. "Put it on your home screen" at the bottom of each phone screen shows the steps. App stores were left out: Apple costs $99 a year and Google $25 once.
+**Home screen app. Live since 26 December 2026.** The lunchbox cat icon is newer and waits for a yes. It is the same website with its own icon, opened full screen. "Put it on your home screen" at the bottom of each phone screen shows the steps. App stores were left out: Apple costs $99 a year and Google $25 once.
 - Still to test on a real iPhone and Android phone once it is online: signing in from the icon, the icon itself, and signing out. Cloudflare guards the icon and app file too, so a phone may show a plain icon. If so, those files can be made public, after a yes.
 - It needs internet to open. Opening without internet would be a separate job.
 
@@ -63,7 +63,7 @@ The app builds and all 30 tests pass. The type check has 3 old errors about Clou
 2. **Finish the design.** Kitchen, groceries and leftovers in the new style, with the bugs above fixed.
 3. **Sign-in.** Make the app check the login note. Then Adelynn turns on Google in Cloudflare, with my steps.
 4. **Recipes.** "Paste a link", then ideas by cuisine.
-5. **Tidy and go live.** Update the README. Remove unused files, after a yes: `app/chatgpt-auth.ts`, `examples/` and three starter icons. `.openai/` stays, because the build uses it.
+5. **Tidy.** Update the README. Remove unused files, after a yes: `app/chatgpt-auth.ts`, `examples/` and three starter icons. `.openai/` stays, because the build uses it.
 
 ## Decisions for Adelynn
 

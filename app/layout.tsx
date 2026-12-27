@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   icons: {
     icon: "/art/paint/icon.png",
     shortcut: "/art/paint/icon.png",
-    apple: "/app-icon/180.png",
+    apple: "/app-icon/cat-180.png",
   },
   appleWebApp: { capable: true, title: "Lunchbox" },
 };
