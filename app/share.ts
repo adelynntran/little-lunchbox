@@ -2,8 +2,8 @@ import { TYPE_LABELS, TYPE_SYMBOLS, type Dish, type DishType, type Ingredient } 
 
 export const SHARE_HOURS = 24;
 export const CODE_LENGTH = 6;
-// No O and 0, no I, L and 1: they look alike when a friend reads the code out or types it over.
-export const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+// Without letters that look like another one in the brush lettering: O and 0, I, L and 1, S (5), Z (2) and U (V).
+export const CODE_LETTERS = "ABCDEFGHJKMNPQRTVWXY23456789";
 
 export function makeCode() {
   let code = "";

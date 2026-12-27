@@ -10,7 +10,7 @@ const own = {
 test("codes are 6 letters and numbers without lookalikes", () => {
   const codes = Array.from({ length: 500 }, makeCode);
   assert.ok(codes.every((code) => code.length === 6 && [...code].every((letter) => CODE_LETTERS.includes(letter))));
-  assert.doesNotMatch(CODE_LETTERS, /[O0IL1]/);
+  assert.doesNotMatch(CODE_LETTERS, /[O0IL1SZU]/);
   assert.ok(new Set(codes).size > 495);
 });
 

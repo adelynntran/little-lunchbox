@@ -27,7 +27,7 @@
 **Look:** the painted tablecloth, cat and fish are the design. Every frame, button, line, icon and food picture is a small watercolour picture in `public/art/paint/`, stretched to fit, so nothing is a plain computer shape. One sheet of paper per screen, a photo or small painting on every dish, headings in brush lettering (Mansalva), small text in plain, clear letters (Andika). Adelynn will draw their own pictures later.
 
 **Sharing a recipe by code, built and tested on this Mac, not live.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend enters it under "Add from a code" in My kitchen, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
-- My choices, easy to change: no lookalike characters (O, 0, I, 1, L), capitals do not matter, one code works for several friends, and 20 tries an hour per person.
+- My choices, easy to change: no lookalike characters (O, 0, I, 1, L, S, Z, U), capitals do not matter, one code works for several friends, and 20 tries an hour per person.
 - A dish with a web link travels as ingredients and link. Its note stays behind, because it may hold copied steps. TheMealDB dishes keep their photo and credit.
 - The server never tells a friend who shared a dish. A code that has run out is deleted after 7 days.
 
