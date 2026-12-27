@@ -26,7 +26,7 @@ export function HomeScreenGuide({ onClose }: { onClose: () => void }) {
       <section ref={dialog} className="dish-detail home-guide" role="dialog" aria-modal="true" aria-label="Put it on your home screen">
         <button className="modal-close" onClick={onClose} aria-label="Close" />
         {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed picture */}
-        <img src="/app-icon/cat-192.png" alt="" width={84} height={84} />
+        <img src="/app-icon/painted-cat-192.png" alt="" width={84} height={84} />
         <h2>Put it on your home screen</h2>
         <p>Then it opens like an app, from its own icon.</p>
         <div className="view-switch" role="group" aria-label="Your phone">
