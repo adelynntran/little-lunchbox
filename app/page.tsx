@@ -13,7 +13,7 @@ import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, MEAL_TIMES, TYPE_LABELS, TYPE_SYMBOLS, WEEKDAYS,
   type Dish, type DishType, type Ingredient, type KitchenState, type MealSlot, type MealTime, type View, type WeekPlan,
 } from "./plan";
-import { AddFromCode, DishFacts, ShareDish } from "./sharing";
+import { AddFromCode, AddWays, DishFacts, ShareDish } from "./sharing";
 import { useDialog } from "./use-dialog";
 import { hasUnsavedChanges, useKitchen } from "./use-kitchen";
 import { WeekScreen, type WeekView } from "./week-screen";
@@ -249,6 +249,7 @@ export default function Home() {
     const free = dish.id && !dishes.some(({ id }) => id === dish.id);
     addDish({ ...dish, id: free ? dish.id : makeId("shared") });
     setShowCode(false);
+    closeAddDish();
   }
 
   async function signOut() {
@@ -262,6 +263,7 @@ export default function Home() {
   }
 
   function openAddDish(type: DishType = "main") {
+    notify("");
     setNewDish({ ...blankDish(), type });
     setShowAddDish(true);
   }
@@ -387,7 +389,6 @@ export default function Home() {
               <div className="kitchen-actions">
                 <button className="button" onClick={() => openAddDish()}>Add a dish</button>
                 <button className="button is-quiet" onClick={() => setView("ideas")}>Browse recipe ideas</button>
-                <button className="text-button" onClick={() => { notify(""); setShowCode(true); }}>Add from a code</button>
               </div>
             </header>
             {!!dishes.length && (
@@ -499,6 +500,7 @@ export default function Home() {
           <form ref={addDishDialog} role="dialog" aria-modal="true" aria-label={editing ? "Edit dish" : "Add a dish"} className="add-dish-modal" onSubmit={submitDish}>
             <button type="button" className="modal-close" onClick={closeAddDish} aria-label="Close" />
             <h2>{editing ? "Edit dish" : "Add a dish"}</h2>
+            {!editing && <AddWays way="write" onChange={() => { setShowAddDish(false); setShowCode(true); }} />}
             <div className="form-grid two">
               <label><span>Dish name</span><input required value={newDish.name} onChange={(event) => setNewDish({ ...newDish, name: event.target.value })} placeholder="e.g. lemongrass pork" /></label>
               <label><span>Type</span><select value={newDish.type} onChange={(event) => setNewDish({ ...newDish, type: event.target.value as DishType })}>{(Object.keys(TYPE_LABELS) as DishType[]).map((type) => <option value={type} key={type}>{TYPE_LABELS[type]}</option>)}</select></label>
@@ -528,7 +530,7 @@ export default function Home() {
         </div>
       )}
 
-      {showCode && <AddFromCode dishes={dishes} onAdd={addSharedDish} onClose={() => setShowCode(false)} />}
+      {showCode && <AddFromCode dishes={dishes} onAdd={addSharedDish} onWrite={() => { setShowCode(false); setShowAddDish(true); }} onClose={() => { setShowCode(false); closeAddDish(); }} />}
 
       {/* Waits for an open window to close, so nothing half typed is lost. */}
       {status === "signin" && !signInLater && !showAddDish && !selectedDish && !showCode && (

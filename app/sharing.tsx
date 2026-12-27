@@ -85,7 +85,7 @@ export function ShareDish({ dish }: { dish: Dish }) {
           <p>Give a friend this code</p>
           <output className="share-code" aria-label={`Code ${[...ticket.code].join(" ")}`}>{ticket.code.slice(0, 3)} {ticket.code.slice(3)}</output>
           <button className="button" onClick={() => void copy()}>Copy the code</button>
-          <p>They type it in My kitchen, under “Add from a code”. It works until {untilText(ticket.expiresAt)}.</p>
+          <p>They open My kitchen, press “Add a dish”, then “From a code”. It works until {untilText(ticket.expiresAt)}.</p>
           {dish.link && dish.recipe && <p>They get the ingredients and the link. Your note stays with you.</p>}
         </div>
       )}
@@ -94,10 +94,20 @@ export function ShareDish({ dish }: { dish: Dish }) {
   );
 }
 
-type AddFromCodeProps = { dishes: Dish[]; onAdd: (dish: Dish) => void; onClose: () => void };
+/** The two ways to add a dish: type it in, or take one a friend shared. */
+export function AddWays({ way, onChange }: { way: "write" | "code"; onChange: () => void }) {
+  return (
+    <div className="view-switch add-ways" role="group" aria-label="How to add it">
+      <button type="button" aria-pressed={way === "write"} onClick={way === "write" ? undefined : onChange}>Write it</button>
+      <button type="button" aria-pressed={way === "code"} onClick={way === "code" ? undefined : onChange}>From a code</button>
+    </div>
+  );
+}
+
+type AddFromCodeProps = { dishes: Dish[]; onAdd: (dish: Dish) => void; onWrite: () => void; onClose: () => void };
 
 /** Type a friend's code, see the whole card, then decide. */
-export function AddFromCode({ dishes, onAdd, onClose }: AddFromCodeProps) {
+export function AddFromCode({ dishes, onAdd, onWrite, onClose }: AddFromCodeProps) {
   const [typed, setTyped] = useState("");
   const [dish, setDish] = useState<Dish | null>(null);
   const [asking, setAsking] = useState(false);
@@ -127,11 +137,12 @@ export function AddFromCode({ dishes, onAdd, onClose }: AddFromCodeProps) {
   return (
     <div className="modal-backdrop">
       <button type="button" className="modal-backdrop-dismiss" aria-label="Close" onClick={onClose} />
-      <section ref={dialog} tabIndex={-1} className="dish-detail" role="dialog" aria-modal="true" aria-label={dish ? `${dish.name}, shared by a friend` : "Add from a code"}>
+      <section ref={dialog} tabIndex={-1} className="dish-detail" role="dialog" aria-modal="true" aria-label={dish ? `${dish.name}, shared by a friend` : "Add a dish from a code"}>
         <button className="modal-close" onClick={onClose} aria-label="Close" />
         {!dish ? (
           <form className="code-form" onSubmit={(event) => void look(event)}>
-            <h2>Add from a code</h2>
+            <h2>Add a dish</h2>
+            <AddWays way="code" onChange={onWrite} />
             <label htmlFor="friend-code">Type the code your friend gave you.</label>
             <input
               ref={input} id="friend-code" value={typed} onChange={(event) => setTyped(event.target.value)} placeholder="ABC 234" maxLength={12}
@@ -139,7 +150,7 @@ export function AddFromCode({ dishes, onAdd, onClose }: AddFromCodeProps) {
               aria-describedby="friend-code-problem" aria-invalid={!!problem}
             />
             <p id="friend-code-problem" role="alert">{problem}</p>
-            <button className="button" disabled={asking}>{asking ? "Looking…" : "Show me the dish"}</button>
+            <button type="submit" className="button" disabled={asking}>{asking ? "Looking…" : "Show me the dish"}</button>
           </form>
         ) : (
           <>
