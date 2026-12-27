@@ -103,7 +103,7 @@ export function FridgeScreen({ fridge, now, onTake, onTakeFromFreezer, onNotEate
       )}
 
       {!!total && (
-        <p className="food-advice">{t.keeps[0]} <a href="https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/leftovers-and-food-safety" target="_blank" rel="noreferrer">{t.keeps[1]}</a>{t.keeps[2]}</p>
+        <p className="food-advice">{t.keeps[0]} <a href="https://www.canada.ca/en/services/health/publications/food-nutrition/infographic-leftovers.html" target="_blank" rel="noreferrer">{t.keeps[1]}</a>{t.keeps[2]}</p>
       )}
     </>
   );

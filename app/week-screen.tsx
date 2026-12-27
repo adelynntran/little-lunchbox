@@ -174,7 +174,7 @@ export function WeekScreen({
         )}
       </header>
 
-      {!hasPlan && opening && <p className="week-opening" role="status">{t.saved.loading}</p>}
+      {!hasPlan && opening && <p className="week-opening" role="status">{t.opening}</p>}
 
       {!hasPlan && !opening && (
         <section className="week-empty">

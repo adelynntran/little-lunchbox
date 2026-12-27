@@ -8,7 +8,6 @@ import {
   type FoodAction, type FridgeFood,
 } from "./fridge";
 import { FridgeScreen } from "./fridge-screen";
-import { HomeScreenGuide } from "./home-screen";
 import { IdeasScreen } from "./ideas-screen";
 import {
   buildWeek, composeMeal, formatAmount, getCalendarWeek, getWeekOf, isLead, DISH_TYPES, MEAL_TIMES, TYPE_SYMBOLS,
@@ -63,7 +62,6 @@ export default function Home() {
   const [typeFilter, setTypeFilter] = useState<"all" | DishType>("all");
   const [selectedDish, setSelectedDish] = useState<Dish | null>(null);
   const [showAddDish, setShowAddDish] = useState(false);
-  const [showHomeGuide, setShowHomeGuide] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [signInLater, setSignInLater] = useState(false);
   const [showPantry, setShowPantry] = useState(false);
@@ -334,7 +332,6 @@ export default function Home() {
       {t.signedInAs(email)} <button className="text-button" onClick={() => void signOut()}>{t.switchAddress}</button>
     </p>
   );
-  const savedMessage = t.saved[status];
   const activeTab = view === "ideas" ? "kitchen" : view;
   const calendarWeek = getCalendarWeek(calendarDate, t);
   const bought = boughtCount / Math.max(toBuy.length, 1);
@@ -355,7 +352,7 @@ export default function Home() {
             </button>
           ))}
         </nav>
-        <AccountSpot email={email} signedOut={status === "signin"} savedMessage={savedMessage} onSignOut={() => void signOut()} className="in-sidebar" />
+        <AccountSpot email={email} signedOut={status === "signin"} trouble={t.trouble[status]} onSignOut={() => void signOut()} className="in-sidebar" />
       </aside>
 
       <section className="content">
@@ -479,8 +476,7 @@ export default function Home() {
             onOpenWeek={() => setView("week")}
           />
         )}
-        <AccountSpot email={email} signedOut={status === "signin"} savedMessage={savedMessage} onSignOut={() => void signOut()} className="on-page" />
-        <button className="text-button home-offer" onClick={() => setShowHomeGuide(true)}>{t.homeScreen}</button>
+        <AccountSpot email={email} signedOut={status === "signin"} trouble={t.trouble[status]} onSignOut={() => void signOut()} className="on-page" />
       </section>
 
       {selectedDish && (
@@ -534,12 +530,10 @@ export default function Home() {
         </div>
       )}
 
-      {showHomeGuide && <HomeScreenGuide onClose={() => setShowHomeGuide(false)} />}
-
       {showCode && <AddFromCode dishes={dishes} onAdd={addSharedDish} onWrite={() => { setShowCode(false); setShowAddDish(true); }} onClose={() => { setShowCode(false); closeAddDish(); }} />}
 
       {/* Waits for an open window to close, so nothing half typed is lost. */}
-      {status === "signin" && !signInLater && !showAddDish && !selectedDish && !showCode && !showHomeGuide && (
+      {status === "signin" && !signInLater && !showAddDish && !selectedDish && !showCode && (
         <SignInAgain unsaved={hasUnsavedChanges()} onLater={() => setSignInLater(true)} />
       )}
 

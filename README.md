@@ -18,7 +18,8 @@ eat haha.
 - **Grocery list:** everything for the week added up, minus what you have at home
 - **Leftovers:** what's in the fridge, and what to eat first
 - **Sharing:** send a friend a dish with a 6-character code that works for 24 hours
-- **Your phone:** put it on your home screen and it opens like an app
+- **Your phone:** put it on your home screen and it opens like an app (iPhone: Safari,
+  Share, Add to Home Screen. Android: Chrome, three dots, Install)
 
 ![Today, the week, the grocery list and the leftovers](docs/pictures/screens-en.webp)
 

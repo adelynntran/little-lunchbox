@@ -87,9 +87,9 @@ b, strong { font-weight: 700; }
 .account-spot { font-size: 15px; }
 .account-spot p { margin: 0; }
 .account-spot.in-sidebar { margin: auto 8px 0; }
-.account-spot.on-page { display: none; margin-top: 34px; }
+.account-spot.on-page { display: none; margin: 34px -17px 0; padding: 46px 17px 0; position: relative; }
+.account-spot.on-page::before { content: ""; height: 34px; position: absolute; inset: 0 0 auto; background: url('/art/paint/sheet-top.webp') 50% 0 / auto 100%; }
 .account-email { overflow-wrap: anywhere; }
-.home-offer { display: none; }
 .language-switch { margin: 0 0 10px -8px; display: flex; flex-wrap: wrap; }
 .language-switch button { min-height: 44px; padding: 0 10px; border: 1px solid transparent; background: none; }
 .language-switch button[aria-pressed="true"] { border-image: url('/art/paint/sun-3.webp') 40 fill / 14px / 2px; font-weight: 700; }
@@ -303,11 +303,6 @@ a { padding-bottom: 3px; color: inherit; text-decoration: none; background: url(
 .dish-detail .detail-credit { margin-top: 2px; font-size: 15px; }
 .detail-actions { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .dish-detail:focus { outline: none; }
-.home-guide img { border-radius: 19px; }
-.home-guide h2 { margin-top: 8px; }
-.home-guide .view-switch { margin-top: 14px; }
-.home-guide ol { margin: 14px 0; padding-left: 24px; list-style: decimal; }
-.home-guide li { padding: 5px 0 8px 4px; display: list-item; }
 .share-dish { margin-top: 20px; }
 .share-ticket { padding: 14px 18px 16px; border: 1px solid transparent; border-image: url('/art/paint/wash-breakfast-1.webp') 44 fill / 22px / 2px; text-align: center; }
 .share-ticket p { margin: 0; font-size: 15px; }
@@ -361,7 +356,7 @@ a { padding-bottom: 3px; color: inherit; text-decoration: none; background: url(
   .brand { width: max-content; min-height: 52px; padding: 2px 18px 2px 12px; border: 1px solid transparent; border-image: url('/art/paint/label.webp') 36 fill / 18px / 4px; font-size: 19px; }
   .lunchbox-mark { width: 42px; height: 42px; }
   .account-spot.in-sidebar { display: none; }
-  .account-spot.on-page, .home-offer { display: block; }
+  .account-spot.on-page { display: block; }
   .main-nav { margin: 0; padding: 4px calc(6px + env(safe-area-inset-right, 0px)) calc(6px + var(--swipe-bar)) calc(6px + env(safe-area-inset-left, 0px)); position: fixed; inset: auto 0 0; z-index: 20; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--sheet); }
   .main-nav::before { content: ""; height: 34px; position: absolute; inset: -20px 0 auto; z-index: -1; background: url('/art/paint/sheet-top.webp') 50% 0 / auto 100%; }
   .nav-item { min-height: 54px; padding: 4px 2px; position: relative; flex-direction: column; justify-content: center; gap: 1px; font-size: 14px; line-height: 1.15; text-align: center; }
@@ -437,11 +432,6 @@ a { padding-bottom: 3px; color: inherit; text-decoration: none; background: url(
 /* When the browser swaps colours for its own, painted letters must stay visible */
 @media (forced-colors: active) {
   h1, h2, h3, h4, .idea-name, .recipe-card strong { color: CanvasText; background: none; }
-}
-
-/* Already opened from its icon */
-@media (display-mode: standalone) {
-  .home-offer { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

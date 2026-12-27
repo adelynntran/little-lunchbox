@@ -51,10 +51,9 @@ export const en = {
   languageLabel: "Language",
 
   // Account
-  saved: {
-    loading: "Opening your kitchen…", saving: "Saving…", synced: "Saved across devices", local: "Saved on this device",
-    offline: "Offline, saved on this device", signin: "Signed out, saved on this device",
-  } as Record<SyncStatus, string>,
+  opening: "Opening your kitchen…",
+  /** Shown only when something needs attention. */
+  trouble: { offline: "Offline, saved on this device", signin: "Signed out, saved on this device" } as Partial<Record<SyncStatus, string>>,
   signIn: "Sign in",
   signOut: "Sign out",
   notSavedYet: "Your last changes are not saved online yet. Try again in a moment.",
@@ -260,22 +259,7 @@ export const en = {
   notCooked: "Didn’t cook it",
   backInFridge: "Back in the fridge.",
   outOfWeek: "Taken out of your week.",
-  keeps: ["Cooked food keeps 3 to 4 days in the fridge, says the", "US food safety service", ". The days here use 3."],
-
-  // Home screen guide
-  homeScreen: "Put it on your home screen",
-  homeScreenWhy: "Then it opens like an app, from its own icon.",
-  yourPhone: "Your phone",
-  homeScreenSteps: {
-    iPhone: [
-      "Open this page in Safari.",
-      "Tap Share. If you don’t see it, tap the button with three dots first.",
-      "Scroll down and tap “Add to Home Screen”.",
-      "Turn on “Open as Web App”, then tap “Add”.",
-    ],
-    Android: ["Open this page in Chrome.", "Tap the three dots at the top.", "Tap “Install and create shortcut”, then “Install”."],
-  },
-  homeScreenSignIn: "The first time you open it from the icon, you may need to sign in once more.",
+  keeps: ["Most cooked food keeps 3 to 4 days in the fridge, and soup 2 to 3, says", "Health Canada", ". The days here use 3."],
 };
 export type Words = typeof en;
 
@@ -310,7 +294,7 @@ export const vi: Words = {
     Vietnamese: "Việt Nam", Chinese: "Trung Hoa", Thai: "Thái", Italian: "Ý", Indian: "Ấn Độ", Japanese: "Nhật", Mexican: "Mexico", Neutral: "Hợp mọi món",
   },
 
-  nav: { week: "Tuần này", kitchen: "Bếp của tôi", grocery: "Đi chợ", leftovers: "Đồ ăn thừa" },
+  nav: { week: "Tuần này", kitchen: "Bếp của tớ", grocery: "Đi chợ", leftovers: "Đồ ăn thừa" },
   home: "Về trang đầu của Little Lunchbox",
   mainNavigation: "Menu chính",
   close: "Đóng",
@@ -322,10 +306,8 @@ export const vi: Words = {
   addDish: "Thêm món",
   languageLabel: "Ngôn ngữ",
 
-  saved: {
-    loading: "Đang mở bếp của bạn…", saving: "Đang lưu…", synced: "Đã lưu trên mọi thiết bị", local: "Đã lưu trên máy này",
-    offline: "Mất mạng, đã lưu trên máy này", signin: "Đã đăng xuất, đã lưu trên máy này",
-  },
+  opening: "Đang mở bếp của bạn…",
+  trouble: { offline: "Mất mạng, đã lưu trên máy này", signin: "Đã đăng xuất, đã lưu trên máy này" },
   signIn: "Đăng nhập",
   signOut: "Đăng xuất",
   notSavedYet: "Thay đổi mới nhất chưa được lưu lên mạng. Lát nữa thử lại nhé.",
@@ -443,7 +425,7 @@ export const vi: Words = {
   copyCode: "Chép mã",
   copied: "Đã chép. Giờ gửi cho bạn bè nhé.",
   copyFailed: "Máy này không chép được. Bạn gõ lại mã giúp nhé.",
-  howToUseCode: (until) => `Người nhận mở Bếp của tôi, bấm “Thêm món”, rồi “Nhập mã”. Mã dùng được đến ${until}.`,
+  howToUseCode: (until) => `Người nhận mở Bếp của tớ, bấm “Thêm món”, rồi “Nhập mã”. Mã dùng được đến ${until}.`,
   until: (date) => `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")} ${viDay(date).long}`,
   noteStays: "Người nhận có nguyên liệu và link. Ghi chú vẫn chỉ mình bạn thấy.",
   howToAdd: "Cách thêm món",
@@ -467,7 +449,7 @@ export const vi: Words = {
     failed: "Lần này chưa được. Kiểm tra mạng rồi thử lại nhé.",
   },
 
-  backToKitchen: "Về bếp của tôi",
+  backToKitchen: "Về bếp của tớ",
   recipeIdeas: "Gợi ý món",
   swipeHelp: "Vuốt trái để thêm, vuốt phải để trả lại.",
   cuisine: "Kiểu món",
@@ -491,7 +473,7 @@ export const vi: Words = {
   allBought: "Mua đủ rồi. Vào bếp thôi!",
   inBasket: (bought, all) => `Đã mua ${bought} trên ${all} thứ`,
   haveIt: "có sẵn",
-  haveAtHome: (item) => `Nhà tôi có sẵn ${item}`,
+  haveAtHome: (item) => `Nhà tớ có sẵn ${item}`,
   atHome: (shown, count) => `${shown ? "Ẩn" : "Xem"} đồ có sẵn ở nhà (${count})`,
   putBack: "Trả lại",
   backOnList: (item) => `Đưa ${item} lại vào danh sách`,
@@ -521,21 +503,7 @@ export const vi: Words = {
   notCooked: "Không nấu",
   backInFridge: "Đã trả lại tủ lạnh.",
   outOfWeek: "Đã bỏ khỏi thực đơn tuần.",
-  keeps: ["Đồ ăn đã nấu để tủ lạnh được 3 đến 4 ngày, theo", "cơ quan an toàn thực phẩm Mỹ", ". Ở đây tính 3 ngày."],
-
-  homeScreen: "Đưa ra màn hình chính",
-  homeScreenWhy: "Sau đó bấm vào biểu tượng là mở như một ứng dụng.",
-  yourPhone: "Điện thoại của bạn",
-  homeScreenSteps: {
-    iPhone: [
-      "Mở trang này bằng Safari.",
-      "Bấm nút Chia sẻ (Share). Nếu không thấy, bấm nút ba chấm trước.",
-      "Kéo xuống rồi bấm “Thêm vào MH chính” (Add to Home Screen).",
-      "Bật “Mở dưới dạng ứng dụng web” (Open as Web App), rồi bấm “Thêm” (Add).",
-    ],
-    Android: ["Mở trang này bằng Chrome.", "Bấm nút ba chấm ở phía trên.", "Bấm “Cài đặt và tạo lối tắt” (Install and create shortcut), rồi “Cài đặt” (Install)."],
-  },
-  homeScreenSignIn: "Lần đầu mở từ biểu tượng, có thể bạn phải đăng nhập thêm một lần.",
+  keeps: ["Hầu hết đồ ăn đã nấu để tủ lạnh được 3 đến 4 ngày, canh và súp 2 đến 3 ngày, theo", "Bộ Y tế Canada", ". Ở đây tính 3 ngày."],
 };
 
 export const LANGUAGES = { en, vi };

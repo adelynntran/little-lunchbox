@@ -2,7 +2,7 @@ import { useDialog } from "./use-dialog";
 import { setLanguage, useLanguage, useWords } from "./use-words";
 import { LANGUAGE_NAMES, type Language } from "./words";
 
-type AccountSpotProps = { email: string | null; signedOut: boolean; savedMessage: string; onSignOut: () => void; className: string };
+type AccountSpotProps = { email: string | null; signedOut: boolean; trouble?: string; onSignOut: () => void; className: string };
 
 /** Opening the page anew makes Cloudflare show the login. */
 const signIn = () => window.location.reload();
@@ -20,13 +20,13 @@ function LanguageSwitch() {
   );
 }
 
-/** Who is signed in, whether everything is saved, and the way out. */
-export function AccountSpot({ email, signedOut, savedMessage, onSignOut, className }: AccountSpotProps) {
+/** The language, who is signed in, the way out, and a warning when saving online does not work. */
+export function AccountSpot({ email, signedOut, trouble, onSignOut, className }: AccountSpotProps) {
   const t = useWords();
   return (
     <div className={`account-spot ${className}`}>
       <LanguageSwitch />
-      <p className="sync-status">{savedMessage}</p>
+      {trouble && <p className="sync-status">{trouble}</p>}
       {email && (
         <>
           <p className="account-email" title={email}>{email}</p>

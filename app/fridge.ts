@@ -1,6 +1,6 @@
 import { getWeekOf, toDateKey, type Dish, type DishType, type MealSlot, type WeekPlan } from "./plan.ts";
 
-/** The careful end of the US advice of 3 to 4 days in the fridge. */
+/** Health Canada says 3 to 4 days in the fridge for most cooked dishes, and 2 to 3 for soup. Three fits both. */
 const EAT_WITHIN_DAYS = 3;
 /** Food nobody reported on leaves the list a week after cooking. */
 const FORGET_AFTER_DAYS = 7;
