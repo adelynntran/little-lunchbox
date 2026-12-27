@@ -24,9 +24,9 @@
 - Complete meals such as pho are planned.
 - Leftovers shows what is in the fridge: only cooked food that is not eaten yet, oldest first, with portions left and an eat-by day 3 days after cooking. "Ate it", "Freeze it" and "Threw it out" take one portion each and can be undone. Planned meals count as eaten after 2 pm and 8 pm, unless the person says they did not eat or cook them. Extra portions are listed, and cooked food survives a new mix, a new week and a removed dish. Breakfasts are left out because the app plans them fresh each day.
 
-**Look:** the painted tablecloth, cat and fish are the design. Every frame, button, line, icon and food picture is a small watercolour picture in `public/art/paint/`, stretched to fit, so nothing is a plain computer shape. One sheet of paper per screen, a photo or small painting on every dish, headings in brush lettering (Mansalva), small text in plain, clear letters (Andika). Adelynn will draw their own pictures later.
+**Look:** the painted tablecloth, cat and fish are the design. Every frame, button, line, icon and food picture is a small watercolour picture in `public/art/paint/`, stretched to fit, so nothing is a plain computer shape. One sheet of paper per screen, a photo or small painting on every dish, headings in brush lettering (Mansalva), small text in plain, clear letters (Andika). Dark red marks the main button, the number to buy and what needs doing; yellow marks where you are. Adelynn will draw their own pictures later.
 
-**Sharing a recipe by code, built and tested on this Mac, not live.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend enters it under "Add from a code" in My kitchen, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
+**Sharing a recipe by code, built and tested on this Mac, not live.** Kitchens stay separate. "Share" on a dish makes a 6-character code that lasts 24 hours. A friend presses "Add a dish" in My kitchen, then "From a code", types it, sees the full card, then picks "Add to my kitchen" or "No thanks". They get their own copy, so later changes on either side do not touch the other. No inbox or notifications.
 - My choices, easy to change: no lookalike characters (O, 0, I, 1, L, S, Z, U), capitals do not matter, one code works for several friends, and 20 tries an hour per person.
 - A dish with a web link travels as ingredients and link. Its note stays behind, because it may hold copied steps. TheMealDB dishes keep their photo and credit.
 - The server never tells a friend who shared a dish. A code that has run out is deleted after 7 days.
@@ -34,7 +34,7 @@
 **Login, the part inside the app, built and tested on this Mac, not live.** The signed-in address with "Sign out" sits under the side menu, and at the bottom of each screen on a phone. When a sign-in ends, a card asks to sign in again and says whether the last changes are saved. It waits until an open form is closed.
 - The page before sign-in belongs to Cloudflare. Its free plan allows a name, a logo, colours and a short text. A fully painted login or "not on the guest list" page needs [their paid plan](https://developers.cloudflare.com/cloudflare-one/reusable-components/custom-pages/access-custom-pages/).
 
-**Still to do:** check Cloudflare's login note, turn on Google sign-in, "paste a link", tidy up.
+**Still to do:** check Cloudflare's login note, turn on Google sign-in with [these steps](GOOGLE-SIGN-IN.md), "paste a link", tidy up.
 
 **Good to know:** the new version adds three tables to the live database by itself: one for the daily copies, and two for sharing. It changes nothing in the existing one.
 
